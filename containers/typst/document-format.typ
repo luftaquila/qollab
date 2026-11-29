@@ -123,7 +123,10 @@
   if settings.at("pdf", default: (:)).at("mode", default: "automatic") == "template" { return body }
   set heading(numbering: none, outlined: false, bookmarked: false) if enabled("headings")
   show heading: it => if not enabled("headings") or it.outlined { it } else {
-    let title = context heading-title(it, selector: heading.where(outlined: false))
+    // A show rule already has the source heading's context. Resolving the
+    // title here, not in a nested `context`, gives the copy plain content, so
+    // PDF bookmarks can use its text (a `context` body bookmarks as empty).
+    let title = heading-title(it, selector: heading.where(outlined: false))
     heading(level: it.level, numbering: none, outlined: true, bookmarked: true, title)
   }
   show enum: it => if not enabled("lists") { it } else { context {

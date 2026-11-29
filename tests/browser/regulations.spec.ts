@@ -381,6 +381,23 @@ test("free numbering stays opt-in and one PDF action opens the current browser-g
   expect(text).toContain("①");
   expect(text).toContain("가목");
   expect(text).toContain("(21)");
+  // Bookmarks carry the numbered titles too, not empty strings.
+  const { readFileSync } = await import("node:fs");
+  const bookmarks = [
+    ...readFileSync("tmp/browser-native-preview.pdf", "latin1").matchAll(
+      /\/Title\s*(<[0-9A-Fa-f\s]*>|\((?:\\.|[^\\)])*\))/g,
+    ),
+  ].map(([, v]) => {
+    if (!v.startsWith("<")) return v.slice(1, -1);
+    const b = Buffer.from(v.slice(1, -1).replace(/\s/g, ""), "hex");
+    return b[0] === 0xfe && b[1] === 0xff
+      ? Buffer.from(b.subarray(2)).swap16().toString("utf16le")
+      : b.toString("latin1");
+  });
+  expect(bookmarks).toEqual(
+    expect.arrayContaining(["제1조 안내", "1항 세부 내용"]),
+  );
+  expect(bookmarks).not.toContain("");
   const resultUrl = popup.url();
   await popup.close();
   const cachedPopup = page.waitForEvent("popup");
