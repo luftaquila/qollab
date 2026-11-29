@@ -2,7 +2,10 @@ import MarkdownIt from "markdown-it";
 import katex from "katex";
 import { typstHtml } from "./web-typst";
 import { readWebFormat } from "../../../packages/codec/src/web-format";
-import { chipStyle } from "../../../packages/codec/src/document-chips";
+import {
+  chipColors,
+  chipStyle,
+} from "../../../packages/codec/src/document-chips";
 import type Token from "markdown-it/lib/token.mjs";
 import {
   documentBody,
@@ -102,6 +105,31 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
     const chip = web.format!.chips[label];
     return `<span data-document-chip="${escape(label)}" style="${escape(chipStyle(chip, web.format!.chipStyle))}"><span style="display:inline-block;transform:translate(${chip.textOffsetX}px,${chip.textOffsetY}px)">${escape(label)}</span></span>`;
   };
+  // A quote whose last paragraph ends with a chip takes that chip's colours
+  // (chipThemeCss draws it as a tinted panel).
+  md.core.ruler.push("document_chip_quote", (state) => {
+    const open: number[] = [];
+    state.tokens.forEach((token, i) => {
+      if (token.type === "blockquote_open") open.push(i);
+      if (token.type !== "blockquote_close" || !open.length) return;
+      const start = open.pop()!;
+      let inline: Token | undefined;
+      for (let j = i - 1; j > start && !inline; j--)
+        if (state.tokens[j].type === "inline") inline = state.tokens[j];
+      const last = (inline?.children || [])
+        .filter(
+          (c) =>
+            c.type !== "softbreak" && !(c.type === "text" && !c.content.trim()),
+        )
+        .at(-1);
+      if (last?.type !== "document_chip") return;
+      state.tokens[start].attrSet("data-chip-quote", last.content);
+      state.tokens[start].attrSet(
+        "style",
+        chipColors(web.format!.chips[last.content]),
+      );
+    });
+  });
   md.renderer.rules.fence = (tokens, i, opts, env, renderer) =>
     tokens[i].info.trim() === "{=typst}"
       ? rawHtml(tokens[i])

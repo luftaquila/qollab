@@ -37,6 +37,49 @@ describe("project-owned web formatting", () => {
     ).toBe("#DBEAFE");
     expect(plain.html).not.toContain("data-document-chip");
   });
+  it("tints a quote whose last paragraph ends with a chip in that chip's colours", () => {
+    const webFormat =
+      'version: 1\nchips:\n  "2028년 도입": {color: "#e11d48", background: "#fdecef", border: "#e11d48", dark: {color: "#fda4af", background: "#3a1f27", border: "#fda4af"}}\n';
+    const source = [
+      "> Single paragraph. [2028년 도입]",
+      "> Lead.\n>\n> - item\n>\n> [2028년 도입]",
+      "> [2028년 도입] Chip first, then text.",
+      "> Plain quote.",
+      "Not a quote. [2028년 도입]",
+    ].join("\n\n");
+    const doc = renderDocument(source, { ...options, webFormat });
+    const dom = new JSDOM(doc.html).window.document;
+    const quotes = [...dom.querySelectorAll("blockquote")];
+    expect(quotes.map((q) => q.getAttribute("data-chip-quote"))).toEqual([
+      "2028년 도입",
+      "2028년 도입",
+      null,
+      null,
+    ]);
+    expect(quotes[0].style.getPropertyValue("--chip-light-fill")).toBe(
+      "#fdecef",
+    );
+    expect(quotes[0].style.getPropertyValue("--chip-dark-edge")).toBe(
+      "#fda4af",
+    );
+    expect(dom.querySelectorAll("[data-document-chip]")).toHaveLength(4);
+    expect(doc.source).toBe(source);
+    // A list item whose body is such a quote keeps its bullet.
+    const items = new JSDOM(
+      renderDocument("- Plain item.\n- > Quoted item. [2028년 도입]\n", {
+        ...options,
+        webFormat,
+      }).html,
+    ).window.document.querySelectorAll("li");
+    expect(items).toHaveLength(2);
+    expect(
+      items[1].querySelector("blockquote")?.getAttribute("data-chip-quote"),
+    ).toBe("2028년 도입");
+    expect(items[0].querySelector("blockquote")).toBeNull();
+    expect(
+      renderDocument(source, { ...options, webFormat: undefined }).html,
+    ).not.toContain("data-chip-quote");
+  });
   it("uses project badge dimensions without changing the document or legacy defaults", () => {
     const definition =
       'version: 1\nchips:\n  EV: {color: "#3b82f6", background: "#e7f0fe", border: "#3b82f6"}\n';
