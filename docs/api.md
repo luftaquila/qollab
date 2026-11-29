@@ -39,6 +39,7 @@
 - `counters`는 `{ name, style, format, symbols, ... }` 배열이다. 웹의 raw Typst 블록에 있는 해당 이름의 함수 호출과 연결한다. PDF 템플릿의 함수는 자체 Typst counter 값으로 `document-format.counter-label(name, n)`을 호출한다. 함수 이름은 프로젝트 설정에서 명시하며 애플리케이션이 추측하지 않는다.
 - `pdf.mode: "automatic" | "template"`. 자동 모드는 기본 show 규칙으로 번호를 적용한다. 사용자 템플릿의 자체 목록 배치·제목 디자인을 보존하려면 템플릿을 명시적으로 연결한 뒤 `template` 모드를 선택한다. 모드만 변경하면 기존 템플릿의 하드코딩된 번호가 자동 변환되지는 않는다.
 - 기본 진입 템플릿은 `/.qollab/document-format.typ`을 `document-format` 모듈로 import한다. 프로젝트 partial에서 `heading-title(it, selector: heading)`, `list-label(numbers)`, `bullet-label(depth)`, `figure-caption(it)`, `reference(it)`, `counter-label(name, n)`을 호출할 수 있다. 자체 show 규칙이 원본 제목과 출력 제목을 각각 생성한다면 `heading-title`에 원본 제목만 선택하는 selector를 전달한다. `reference`는 해석된 표기 또는 `none`을 반환한다.
+- 자동 모드는 원본 제목마다 번호를 붙인 출력 제목을 만들고, 이 출력 제목이 기본 배치와 PDF 책갈피의 글자가 된다. 제목을 원본 제목에서 직접 배치하는 템플릿은 첫 제목 전에 `document-format.copy-title.update(_ => title => ...)`로 출력 제목을 바꿀 수 있다. 예를 들어 본문의 칩 표기를 책갈피에서 뺄 수 있다. 함수는 번호를 붙인 제목 콘텐츠를 받아 콘텐츠나 문자열을 반환한다. 지정하지 않으면 출력 제목은 그대로이다.
 - `/.qollab/document-numbering.json`에는 현재 원문으로 해석한 `settings`, `headings`, `figures`, `references`가 들어간다. 웹과 브라우저 PDF가 같은 모듈로 계산하며, 서버 PDF는 빌드 요청 시점의 결과를 입력 스냅샷에 보관한다. 내부 두 파일은 프로젝트 파일에서 덮어쓸 수 없다. 임의의 Typst 코드 실행 결과 전체를 HTML로 변환하는 기능은 아니다.
 
 ## 사용자 REST

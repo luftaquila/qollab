@@ -118,6 +118,12 @@
   number-text((n,), (specs.first(),))
 }
 #let parents = state("qollab-document-list-parents", ())
+// The outlined copy of each source heading is what the default layout shows
+// and what names its PDF bookmark. A template that sets its headings from the
+// source heading instead (through heading-info or heading-title) can give the
+// copy another title, e.g. one without inline badges, before the first heading:
+// `document-format.copy-title.update(_ => title => ...)`.
+#let copy-title = state("qollab-heading-copy-title", none)
 #let apply(body) = {
   let body = [#metadata(none)<qollab-numbering-start>#body]
   if settings.at("pdf", default: (:)).at("mode", default: "automatic") == "template" { return body }
@@ -127,6 +133,8 @@
     // title here, not in a nested `context`, gives the copy plain content, so
     // PDF bookmarks can use its text (a `context` body bookmarks as empty).
     let title = heading-title(it, selector: heading.where(outlined: false))
+    let change = copy-title.get()
+    if change != none { title = change(title) }
     heading(level: it.level, numbering: none, outlined: true, bookmarked: true, title)
   }
   show enum: it => if not enabled("lists") { it } else { context {
