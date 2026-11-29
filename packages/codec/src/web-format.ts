@@ -94,6 +94,9 @@ export const webFormatSchema = z
         radius: z.number().min(0).max(20).default(4),
         borderWidth: z.number().min(0).max(4).default(1),
         offsetY: z.number().min(-8).max(8).default(-1.5),
+        // Fraction of the surrounding text size above its baseline where the
+        // chip's middle goes, e.g. the centre of the text's Hangul.
+        centerY: z.number().min(0).max(1).optional(),
       })
       .strict()
       .prefault({}),

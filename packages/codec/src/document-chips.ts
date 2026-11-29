@@ -6,12 +6,30 @@ export function chipColors(chip: WebFormat["chips"][string]) {
   return `--chip-light-ink:${chip.color};--chip-light-fill:${chip.background};--chip-light-edge:${chip.border};--chip-dark-ink:${dark.color};--chip-dark-fill:${dark.background};--chip-dark-edge:${dark.border}`;
 }
 
-/** Fixed physical dimensions, with optional theme-specific color palettes. */
+/**
+ * The chip box: fixed physical dimensions, with optional theme-specific color
+ * palettes. The box keeps the surrounding text's font, so `em` and `ex` here
+ * are the text's: `vertical-align: middle` puts the box's middle half an x-height
+ * above the baseline, and `centerY` moves it to that fraction of the text size
+ * above the baseline instead, which holds for body text and headings alike.
+ */
 export function chipStyle(
   chip: WebFormat["chips"][string],
   style: WebFormat["chipStyle"],
 ) {
-  return `${chipColors(chip)};display:inline-flex;align-items:center;font:${style.fontWeight} 12px/${style.lineHeight} "Qollab Chip","Pretendard",sans-serif;letter-spacing:0;white-space:nowrap;vertical-align:middle;transform:translateY(${style.offsetY}px);padding:${style.paddingY}px ${style.paddingX}px;border-width:${style.borderWidth}px;border-style:solid;border-color:var(--chip-edge,var(--chip-light-edge));border-radius:${style.radius}px;color:var(--chip-ink,var(--chip-light-ink));background-color:var(--chip-fill,var(--chip-light-fill));text-indent:0;text-shadow:none;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact`;
+  const shift =
+    style.centerY === undefined
+      ? `${style.offsetY}px`
+      : `calc(.5ex - ${style.centerY}em + ${style.offsetY}px)`;
+  return `${chipColors(chip)};display:inline-flex;align-items:center;white-space:nowrap;vertical-align:middle;transform:translateY(${shift});padding:${style.paddingY}px ${style.paddingX}px;border-width:${style.borderWidth}px;border-style:solid;border-color:var(--chip-edge,var(--chip-light-edge));border-radius:${style.radius}px;color:var(--chip-ink,var(--chip-light-ink));background-color:var(--chip-fill,var(--chip-light-fill));text-indent:0;text-shadow:none;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact`;
+}
+
+/** The chip label: a fixed 12px face, nudged inside the box by the chip's text offsets. */
+export function chipLabelStyle(
+  chip: WebFormat["chips"][string],
+  style: WebFormat["chipStyle"],
+) {
+  return `display:inline-block;font:${style.fontWeight} 12px/${style.lineHeight} "Qollab Chip","Pretendard",sans-serif;letter-spacing:0;transform:translate(${chip.textOffsetX}px,${chip.textOffsetY}px)`;
 }
 
 const darkPalette =

@@ -97,20 +97,46 @@ describe("project-owned web formatting", () => {
     expect(doc.source).toBe(source);
     expect(doc.headings).toEqual(legacy.headings);
     expect(doc.warnings).toEqual([]);
-    const style = new JSDOM(
-      doc.html,
-    ).window.document.querySelector<HTMLElement>("[data-document-chip]")!.style;
-    expect(style.fontWeight).toBe("500");
-    expect(style.lineHeight).toBe("1.6");
-    expect(style.padding).toBe("4px 8px");
-    expect(style.borderRadius).toBe("6px");
+    const chip = new JSDOM(doc.html).window.document.querySelector<HTMLElement>(
+      "[data-document-chip]",
+    )!;
+    // The label carries the chip's face; the box keeps the text's font.
+    const label = (chip.firstElementChild as HTMLElement).style;
+    expect(label.fontWeight).toBe("500");
+    expect(label.lineHeight).toBe("1.6");
+    expect(label.fontSize).toBe("12px");
+    expect(chip.style.font).toBe("");
+    expect(chip.style.padding).toBe("4px 8px");
+    expect(chip.style.borderRadius).toBe("6px");
     expect(doc.html).toContain("border-width:0px");
     const old = new JSDOM(
       legacy.html,
-    ).window.document.querySelector<HTMLElement>("[data-document-chip]")!.style;
-    expect(old.fontWeight).toBe("700");
-    expect(old.padding).toBe("1px 5px");
+    ).window.document.querySelector<HTMLElement>("[data-document-chip]")!;
+    expect((old.firstElementChild as HTMLElement).style.fontWeight).toBe("700");
+    expect(old.style.padding).toBe("1px 5px");
+    expect(old.style.transform).toBe("translateY(-1.5px)");
     expect(legacy.html).toContain("border-width:1px");
+  });
+  it("centres a chip on a fraction of the surrounding text size, in body text and headings alike", () => {
+    const webFormat =
+      'version: 1\nchips:\n  EV: {color: "#3b82f6", background: "#e7f0fe", border: "#3b82f6"}\nchipStyle: {centerY: 0.367, offsetY: 0}\n';
+    const doc = renderDocument("# [EV] Heading {#section}\n\n[EV] Body.\n", {
+      ...options,
+      webFormat,
+    });
+    const chips = new JSDOM(doc.html).window.document.querySelectorAll(
+      "[data-document-chip]",
+    );
+    expect(chips).toHaveLength(2);
+    // `middle` puts the box's middle half an x-height up; the shift moves it
+    // to 0.367em. Both lengths are the text's, as the box keeps its font.
+    for (const chip of chips)
+      expect(chip.getAttribute("style")).toContain(
+        "vertical-align:middle;transform:translateY(calc(.5ex - 0.367em + 0px))",
+      );
+    expect(readWebFormat("version: 1\nchipStyle: {centerY: 1.5}").format).toBe(
+      undefined,
+    );
   });
   it.each([
     'version: 1\nchips: {EV: {color: "red;display:none", background: "#ffffff", border: "#ffffff"}}',

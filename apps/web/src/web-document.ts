@@ -4,6 +4,7 @@ import { typstHtml } from "./web-typst";
 import { readWebFormat } from "../../../packages/codec/src/web-format";
 import {
   chipColors,
+  chipLabelStyle,
   chipStyle,
 } from "../../../packages/codec/src/document-chips";
 import type Token from "markdown-it/lib/token.mjs";
@@ -103,7 +104,8 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
   md.renderer.rules.document_chip = (tokens, i) => {
     const label = tokens[i].content;
     const chip = web.format!.chips[label];
-    return `<span data-document-chip="${escape(label)}" style="${escape(chipStyle(chip, web.format!.chipStyle))}"><span style="display:inline-block;transform:translate(${chip.textOffsetX}px,${chip.textOffsetY}px)">${escape(label)}</span></span>`;
+    const style = web.format!.chipStyle;
+    return `<span data-document-chip="${escape(label)}" style="${escape(chipStyle(chip, style))}"><span style="${escape(chipLabelStyle(chip, style))}">${escape(label)}</span></span>`;
   };
   // A quote whose last paragraph ends with a chip takes that chip's colours
   // (chipThemeCss draws it as a tinted panel).
