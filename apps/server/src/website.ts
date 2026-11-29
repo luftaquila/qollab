@@ -82,10 +82,11 @@ export async function buildWebsite(project: Project, portable = false) {
   await mkdir(resolve(root, ".vitepress/theme"), { recursive: true });
   await mkdir(resolve(root, "public/media"), { recursive: true });
   if (hasChips)
-    await writeFile(
-      resolve(root, "public/media", chipFontFile),
-      await readFile(resolve("apps/web/dist/pdf-assets", chipFontFile)),
-    );
+    for (const name of [chipFontFile, "Pretendard-LICENSE.txt"])
+      await writeFile(
+        resolve(root, "public/media", name),
+        await readFile(resolve("apps/web/dist/pdf-assets", name)),
+      );
   if (!existsSync(resolve(root, "node_modules")))
     await symlink(resolve("node_modules"), resolve(root, "node_modules"));
   const docs = project.data.files.filter((f) => f.kind === "document");

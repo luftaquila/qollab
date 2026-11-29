@@ -1,7 +1,7 @@
 /* Content semantics only: VitePress retains all its native typography/theme. */
 @font-face {
   font-family: "Qollab Chip";
-  src: url("/pdf-assets/NotoSansCJKkr-Bold.otf") format("opentype");
+  src: url("/pdf-assets/Pretendard-Bold.ttf") format("truetype");
   font-style: normal;
   font-weight: 700;
   font-display: block;
