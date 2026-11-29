@@ -29,6 +29,7 @@ import {
 import {
   chipFontCss,
   chipFontFiles,
+  chipThemeCss,
 } from "../../../packages/codec/src/document-chips.js";
 import { WebsiteRefresh } from "./website-refresh.js";
 import { popoverCss, popoverScript } from "./website-popover.js";
@@ -186,7 +187,9 @@ export async function buildWebsite(project: Project, portable = false) {
   );
   await writeFile(
     resolve(root, ".vitepress/theme/style.css"),
-    siteCss + (hasChips ? chipFontCss(base + "media/") : "") + popoverCss(base),
+    siteCss +
+      (hasChips ? chipFontCss(base + "media/") + chipThemeCss : "") +
+      popoverCss(base),
   );
   // No session, collaboration, editor or project-list dependency in the site.
   await writeFile(

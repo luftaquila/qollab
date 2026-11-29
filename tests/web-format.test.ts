@@ -31,9 +31,10 @@ describe("project-owned web formatting", () => {
     expect(dom.querySelector("code")?.textContent).toBe("[EV]");
     expect(dom.body.textContent).toContain("[EV] [UNKNOWN]");
     expect(
-      dom.querySelector<HTMLElement>("[data-document-chip]")?.style
-        .backgroundColor,
-    ).toBe("rgb(219, 234, 254)");
+      dom
+        .querySelector<HTMLElement>("[data-document-chip]")
+        ?.style.getPropertyValue("--chip-light-fill"),
+    ).toBe("#DBEAFE");
     expect(plain.html).not.toContain("data-document-chip");
   });
   it("uses project badge dimensions without changing the document or legacy defaults", () => {
@@ -60,13 +61,13 @@ describe("project-owned web formatting", () => {
     expect(style.lineHeight).toBe("1.6");
     expect(style.padding).toBe("4px 8px");
     expect(style.borderRadius).toBe("6px");
-    expect(style.borderWidth).toBe("0px");
+    expect(doc.html).toContain("border-width:0px");
     const old = new JSDOM(
       legacy.html,
     ).window.document.querySelector<HTMLElement>("[data-document-chip]")!.style;
     expect(old.fontWeight).toBe("700");
     expect(old.padding).toBe("1px 5px");
-    expect(old.borderWidth).toBe("1px");
+    expect(legacy.html).toContain("border-width:1px");
   });
   it.each([
     'version: 1\nchips: {EV: {color: "red;display:none", background: "#ffffff", border: "#ffffff"}}',
@@ -74,6 +75,7 @@ describe("project-owned web formatting", () => {
     'version: 1\nchipStyle: {paddingX: "8px;display:none"}',
     "version: 1\nchipStyle: {paddingY: -1}",
     "version: 1\nchipStyle: {fontWeight: 600}",
+    'version: 1\nchips: {EV: {color: "#ffffff", background: "#000000", border: "#ffffff", dark: {color: "red;display:none", background: "#000000", border: "#ffffff"}}}',
   ])("rejects unsafe chip definitions", (source) => {
     expect(readWebFormat(source).format).toBeUndefined();
     expect(readWebFormat(source).warning).toBeTruthy();

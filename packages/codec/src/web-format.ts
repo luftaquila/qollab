@@ -60,6 +60,13 @@ const property = z.enum([
   "border-right",
   "border-radius",
 ]);
+const chipPalette = z
+  .object({
+    color: z.string().regex(/^#[\da-f]{6}$/i),
+    background: z.string().regex(/^#[\da-f]{6}$/i),
+    border: z.string().regex(/^#[\da-f]{6}$/i),
+  })
+  .strict();
 export const webFormatSchema = z
   .object({
     version: z.literal(1),
@@ -70,13 +77,11 @@ export const webFormatSchema = z
     chips: z
       .record(
         z.string().regex(/^[\p{L}\p{N} _-]{1,40}$/u),
-        z
-          .object({
-            color: z.string().regex(/^#[\da-f]{6}$/i),
-            background: z.string().regex(/^#[\da-f]{6}$/i),
-            border: z.string().regex(/^#[\da-f]{6}$/i),
-          })
-          .strict(),
+        chipPalette.extend({
+          dark: chipPalette.optional(),
+          textOffsetX: z.number().min(-4).max(4).default(0),
+          textOffsetY: z.number().min(-4).max(4).default(0),
+        }),
       )
       .default({})
       .refine((v) => Object.keys(v).length <= 64),
@@ -88,6 +93,7 @@ export const webFormatSchema = z
         paddingY: z.number().min(0).max(10).default(1),
         radius: z.number().min(0).max(20).default(4),
         borderWidth: z.number().min(0).max(4).default(1),
+        offsetY: z.number().min(-8).max(8).default(-1.5),
       })
       .strict()
       .prefault({}),
