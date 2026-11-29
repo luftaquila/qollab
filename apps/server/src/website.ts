@@ -28,7 +28,7 @@ import {
 } from "../../../packages/codec/src/web-format.js";
 import {
   chipFontCss,
-  chipFontFile,
+  chipFontFiles,
 } from "../../../packages/codec/src/document-chips.js";
 import { WebsiteRefresh } from "./website-refresh.js";
 import { popoverCss, popoverScript } from "./website-popover.js";
@@ -82,7 +82,7 @@ export async function buildWebsite(project: Project, portable = false) {
   await mkdir(resolve(root, ".vitepress/theme"), { recursive: true });
   await mkdir(resolve(root, "public/media"), { recursive: true });
   if (hasChips)
-    for (const name of [chipFontFile, "Pretendard-LICENSE.txt"])
+    for (const name of [...chipFontFiles, "Pretendard-LICENSE.txt"])
       await writeFile(
         resolve(root, "public/media", name),
         await readFile(resolve("apps/web/dist/pdf-assets", name)),
@@ -186,9 +186,7 @@ export async function buildWebsite(project: Project, portable = false) {
   );
   await writeFile(
     resolve(root, ".vitepress/theme/style.css"),
-    siteCss +
-      (hasChips ? chipFontCss(base + "media/" + chipFontFile) : "") +
-      popoverCss(base),
+    siteCss + (hasChips ? chipFontCss(base + "media/") : "") + popoverCss(base),
   );
   // No session, collaboration, editor or project-list dependency in the site.
   await writeFile(

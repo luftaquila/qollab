@@ -156,6 +156,7 @@ export function preparePdf(
     String(inputs["typst-template.typ"]) + String(inputs["typst-show.typ"]);
   const fonts = [
     "Pretendard-Regular.ttf",
+    "Pretendard-Medium.ttf",
     "Pretendard-Bold.ttf",
     "NewCMMath-Book.otf",
     "NotoSansCJKkr-Regular.otf",

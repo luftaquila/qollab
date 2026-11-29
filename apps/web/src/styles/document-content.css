@@ -1,6 +1,13 @@
 /* Content semantics only: VitePress retains all its native typography/theme. */
 @font-face {
   font-family: "Qollab Chip";
+  src: url("/pdf-assets/Pretendard-Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "Qollab Chip";
   src: url("/pdf-assets/Pretendard-Bold.ttf") format("truetype");
   font-style: normal;
   font-weight: 700;

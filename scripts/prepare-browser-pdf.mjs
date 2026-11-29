@@ -45,7 +45,11 @@ const pretendard = unzipSync(
     "04be351a74d6bf7d60c480a3087e51d185485d35a52023142af1df19eb8c428a",
   ),
 );
-for (const name of ["Pretendard-Regular.ttf", "Pretendard-Bold.ttf"])
+for (const name of [
+  "Pretendard-Regular.ttf",
+  "Pretendard-Medium.ttf",
+  "Pretendard-Bold.ttf",
+])
   await writeFile(
     new URL(name, out),
     pretendard["public/static/alternative/" + name],

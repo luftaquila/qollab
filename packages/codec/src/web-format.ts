@@ -80,6 +80,17 @@ export const webFormatSchema = z
       )
       .default({})
       .refine((v) => Object.keys(v).length <= 64),
+    chipStyle: z
+      .object({
+        fontWeight: z.union([z.literal(500), z.literal(700)]).default(700),
+        lineHeight: z.number().min(1).max(2).default(1.2),
+        paddingX: z.number().min(0).max(20).default(5),
+        paddingY: z.number().min(0).max(10).default(1),
+        radius: z.number().min(0).max(20).default(4),
+        borderWidth: z.number().min(0).max(4).default(1),
+      })
+      .strict()
+      .prefault({}),
     functions: z
       .record(
         name,

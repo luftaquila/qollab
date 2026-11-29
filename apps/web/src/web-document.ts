@@ -99,7 +99,7 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
   });
   md.renderer.rules.document_chip = (tokens, i) => {
     const label = tokens[i].content;
-    return `<span data-document-chip="${escape(label)}" style="${escape(chipStyle(web.format!.chips[label]))}">${escape(label)}</span>`;
+    return `<span data-document-chip="${escape(label)}" style="${escape(chipStyle(web.format!.chips[label], web.format!.chipStyle))}">${escape(label)}</span>`;
   };
   md.renderer.rules.fence = (tokens, i, opts, env, renderer) =>
     tokens[i].info.trim() === "{=typst}"

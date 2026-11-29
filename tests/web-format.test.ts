@@ -36,9 +36,44 @@ describe("project-owned web formatting", () => {
     ).toBe("rgb(219, 234, 254)");
     expect(plain.html).not.toContain("data-document-chip");
   });
+  it("uses project badge dimensions without changing the document or legacy defaults", () => {
+    const definition =
+      'version: 1\nchips:\n  EV: {color: "#3b82f6", background: "#e7f0fe", border: "#3b82f6"}\n';
+    const source = "# [EV] Heading {#section}\n\n[EV] Body.\n";
+    const legacy = renderDocument(source, {
+      ...options,
+      webFormat: definition,
+    });
+    const doc = renderDocument(source, {
+      ...options,
+      webFormat:
+        definition +
+        "chipStyle: {fontWeight: 500, lineHeight: 1.6, paddingX: 8, paddingY: 4, radius: 6, borderWidth: 0}\n",
+    });
+    expect(doc.source).toBe(source);
+    expect(doc.headings).toEqual(legacy.headings);
+    expect(doc.warnings).toEqual([]);
+    const style = new JSDOM(
+      doc.html,
+    ).window.document.querySelector<HTMLElement>("[data-document-chip]")!.style;
+    expect(style.fontWeight).toBe("500");
+    expect(style.lineHeight).toBe("1.6");
+    expect(style.padding).toBe("4px 8px");
+    expect(style.borderRadius).toBe("6px");
+    expect(style.borderWidth).toBe("0px");
+    const old = new JSDOM(
+      legacy.html,
+    ).window.document.querySelector<HTMLElement>("[data-document-chip]")!.style;
+    expect(old.fontWeight).toBe("700");
+    expect(old.padding).toBe("1px 5px");
+    expect(old.borderWidth).toBe("1px");
+  });
   it.each([
     'version: 1\nchips: {EV: {color: "red;display:none", background: "#ffffff", border: "#ffffff"}}',
     'version: 1\nchips: {"<script>": {color: "#ffffff", background: "#ffffff", border: "#ffffff"}}',
+    'version: 1\nchipStyle: {paddingX: "8px;display:none"}',
+    "version: 1\nchipStyle: {paddingY: -1}",
+    "version: 1\nchipStyle: {fontWeight: 600}",
   ])("rejects unsafe chip definitions", (source) => {
     expect(readWebFormat(source).format).toBeUndefined();
     expect(readWebFormat(source).warning).toBeTruthy();

@@ -40,6 +40,7 @@ RUN curl -fsSL -o /tmp/pretendard.zip https://github.com/orioncactus/pretendard/
     python3 -c "import zipfile; z = zipfile.ZipFile('/tmp/pretendard.zip'); \
 [open(d + n.split('/')[-1], 'wb').write(z.read(n)) for d, n in [ \
 ('/usr/share/fonts/truetype/pretendard/', 'public/static/alternative/Pretendard-Regular.ttf'), \
+('/usr/share/fonts/truetype/pretendard/', 'public/static/alternative/Pretendard-Medium.ttf'), \
 ('/usr/share/fonts/truetype/pretendard/', 'public/static/alternative/Pretendard-Bold.ttf'), \
 ('/usr/share/doc/fonts-pretendard/', 'LICENSE.txt')]]" && \
     rm /tmp/pretendard.zip
