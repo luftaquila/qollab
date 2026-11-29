@@ -2,6 +2,7 @@ import MarkdownIt from "markdown-it";
 import katex from "katex";
 import { typstHtml } from "./web-typst";
 import { readWebFormat } from "../../../packages/codec/src/web-format";
+import { chipStyle } from "../../../packages/codec/src/document-chips";
 import type Token from "markdown-it/lib/token.mjs";
 import {
   documentBody,
@@ -83,6 +84,23 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
   const escape = md.utils.escapeHtml;
   const reference = (id: string) => references[id] || id;
   const originalFence = md.renderer.rules.fence!;
+  // Run after Markdown's link parser: links, images, escaped text and code keep
+  // their original meaning. Only a configured literal [label] becomes a chip.
+  md.inline.ruler.after("link", "document_chip", (state, silent) => {
+    const match = /^\[([^\]\n]{1,40})\]/.exec(state.src.slice(state.pos));
+    if (!match || !Object.hasOwn(web.format?.chips || {}, match[1]))
+      return false;
+    if (!silent) {
+      const token = state.push("document_chip", "span", 0);
+      token.content = match[1];
+    }
+    state.pos += match[0].length;
+    return true;
+  });
+  md.renderer.rules.document_chip = (tokens, i) => {
+    const label = tokens[i].content;
+    return `<span data-document-chip="${escape(label)}" style="${escape(chipStyle(web.format!.chips[label]))}">${escape(label)}</span>`;
+  };
   md.renderer.rules.fence = (tokens, i, opts, env, renderer) =>
     tokens[i].info.trim() === "{=typst}"
       ? rawHtml(tokens[i])

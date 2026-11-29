@@ -22,7 +22,14 @@ import { access, audit, events, observeEvents, writable } from "./store.js";
 import { content } from "./blobs.js";
 import type { Project } from "./model.js";
 import { renderDocument } from "../../web/src/web-document.js";
-import { webFormatSource } from "../../../packages/codec/src/web-format.js";
+import {
+  readWebFormat,
+  webFormatSource,
+} from "../../../packages/codec/src/web-format.js";
+import {
+  chipFontCss,
+  chipFontFile,
+} from "../../../packages/codec/src/document-chips.js";
 import { WebsiteRefresh } from "./website-refresh.js";
 import { popoverCss, popoverScript } from "./website-popover.js";
 import {
@@ -68,8 +75,17 @@ export async function buildWebsite(project: Project, portable = false) {
   )
     return dist;
   const base = portable ? "/" : websiteBase(project.id);
+  const hasChips =
+    Object.keys(
+      readWebFormat(webFormatSource(project.data.files)).format?.chips || {},
+    ).length > 0;
   await mkdir(resolve(root, ".vitepress/theme"), { recursive: true });
   await mkdir(resolve(root, "public/media"), { recursive: true });
+  if (hasChips)
+    await writeFile(
+      resolve(root, "public/media", chipFontFile),
+      await readFile(resolve("apps/web/dist/pdf-assets", chipFontFile)),
+    );
   if (!existsSync(resolve(root, "node_modules")))
     await symlink(resolve("node_modules"), resolve(root, "node_modules"));
   const docs = project.data.files.filter((f) => f.kind === "document");
@@ -169,7 +185,9 @@ export async function buildWebsite(project: Project, portable = false) {
   );
   await writeFile(
     resolve(root, ".vitepress/theme/style.css"),
-    siteCss + popoverCss(base),
+    siteCss +
+      (hasChips ? chipFontCss(base + "media/" + chipFontFile) : "") +
+      popoverCss(base),
   );
   // No session, collaboration, editor or project-list dependency in the site.
   await writeFile(

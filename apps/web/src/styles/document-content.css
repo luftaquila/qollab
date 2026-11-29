@@ -1,4 +1,11 @@
 /* Content semantics only: VitePress retains all its native typography/theme. */
+@font-face {
+  font-family: "Qollab Chip";
+  src: url("/pdf-assets/NotoSansCJKkr-Bold.otf") format("opentype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+}
 .qollab-document li[data-marker] {
   position: relative;
   list-style: none;

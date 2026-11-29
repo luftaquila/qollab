@@ -67,6 +67,19 @@ export const webFormatSchema = z
       .record(name, value)
       .default({})
       .refine((v) => Object.keys(v).length <= 64),
+    chips: z
+      .record(
+        z.string().regex(/^[\p{L}\p{N} _-]{1,40}$/u),
+        z
+          .object({
+            color: z.string().regex(/^#[\da-f]{6}$/i),
+            background: z.string().regex(/^#[\da-f]{6}$/i),
+            border: z.string().regex(/^#[\da-f]{6}$/i),
+          })
+          .strict(),
+      )
+      .default({})
+      .refine((v) => Object.keys(v).length <= 64),
     functions: z
       .record(
         name,
@@ -96,6 +109,7 @@ export const webFormatSchema = z
           })
           .strict(),
       )
+      .default({})
       .refine((v) => Object.keys(v).length <= 128),
   })
   .strict();

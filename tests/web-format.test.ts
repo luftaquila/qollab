@@ -12,6 +12,37 @@ const options = { project: "test", path: "guide.qmd", webFormat };
 const raw = (s: string) => "```{=typst}\n" + s + "\n```\n";
 
 describe("project-owned web formatting", () => {
+  it("renders configured text chips in headings, paragraphs and lists while preserving links, code, source and references", () => {
+    const webFormat =
+      'version: 1\nchips:\n  EV: {color: "#1E40AF", background: "#DBEAFE", border: "#93C5FD"}\n  모노코크: {color: "#115E59", background: "#CCFBF1", border: "#5EEAD4"}\n';
+    const source =
+      "# [EV] Heading {#section}\n\n[EV] Body and [모노코크].\n\n- [EV] Item\n\n[EV](https://example.com) `[EV]` \\[EV] [UNKNOWN]\n\n[EV][target]\n\n[target]: https://example.com\n";
+    const doc = renderDocument(source, { ...options, webFormat });
+    const plain = renderDocument(source, { ...options, webFormat: undefined });
+    const dom = new JSDOM(doc.html).window.document;
+    expect(doc.source).toBe(source);
+    expect(doc.warnings).toEqual([]);
+    expect(doc.headings).toEqual(plain.headings);
+    expect(dom.querySelectorAll("[data-document-chip]")).toHaveLength(4);
+    expect(dom.querySelector("h1 [data-document-chip]")?.textContent).toBe(
+      "EV",
+    );
+    expect(dom.querySelectorAll("a [data-document-chip]")).toHaveLength(0);
+    expect(dom.querySelector("code")?.textContent).toBe("[EV]");
+    expect(dom.body.textContent).toContain("[EV] [UNKNOWN]");
+    expect(
+      dom.querySelector<HTMLElement>("[data-document-chip]")?.style
+        .backgroundColor,
+    ).toBe("rgb(219, 234, 254)");
+    expect(plain.html).not.toContain("data-document-chip");
+  });
+  it.each([
+    'version: 1\nchips: {EV: {color: "red;display:none", background: "#ffffff", border: "#ffffff"}}',
+    'version: 1\nchips: {"<script>": {color: "#ffffff", background: "#ffffff", border: "#ffffff"}}',
+  ])("rejects unsafe chip definitions", (source) => {
+    expect(readWebFormat(source).format).toBeUndefined();
+    expect(readWebFormat(source).warning).toBeTruthy();
+  });
   it("renders nested wrappers and literal formatting as searchable HTML without changing source", () => {
     const source =
       raw('#hero[#text(weight: "bold", size: 24pt, tracking: 0.05em)[Title]]') +
