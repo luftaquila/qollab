@@ -15,6 +15,8 @@ const allowed = new Set([
   "toc",
   "toc-depth",
   "number-sections",
+  // A web pagination hint can coexist with PDF settings in the same document.
+  "split-level",
   "documentclass",
   "classoption",
   "papersize",
@@ -88,6 +90,11 @@ const allowed = new Set([
 ]);
 export const pdfEngines = ["xelatex", "lualatex"];
 function check(value: unknown, key = "") {
+  if (
+    key === "split-level" &&
+    (!Number.isInteger(value) || Number(value) < 1 || Number(value) > 6)
+  )
+    throw new PolicyError("split-level must be an integer from 1 to 6");
   if (value && typeof value === "object") {
     if (Array.isArray(value)) {
       for (const v of value) {
@@ -110,7 +117,11 @@ function check(value: unknown, key = "") {
     !installedFonts.has(value)
   )
     throw new PolicyError("Font is not installed");
-  if (key === "format" && typeof value === "string" && !["pdf", "typst"].includes(value))
+  if (
+    key === "format" &&
+    typeof value === "string" &&
+    !["pdf", "typst"].includes(value)
+  )
     throw new PolicyError("Only PDF is supported");
   if (key === "template-partials") {
     const paths = Array.isArray(value) ? value : [value];
@@ -120,7 +131,9 @@ function check(value: unknown, key = "") {
         !/^[^/\\:]+(?:\/[^/\\:]+)*\.typ$/.test(p) ||
         p.split("/").some((x) => x === ".." || x === "." || x.startsWith("."))
       )
-        throw new PolicyError("Template partials must be .typ files in the project");
+        throw new PolicyError(
+          "Template partials must be .typ files in the project",
+        );
   }
   if (key === "pdf-engine" && !pdfEngines.includes(String(value)))
     throw new PolicyError("Unsupported PDF engine");
@@ -146,6 +159,9 @@ export function renderPolicy(
 ) {
   for (const f of files) {
     if (/\.(ya?ml)$/i.test(f.path)) {
+      // These sidecars are data for the web/apply applications. The isolated
+      // PDF renderer only reads _quarto.yml as configuration, never these files.
+      if (["_qollab-web.yml", "source-map.yml"].includes(f.path)) continue;
       if (f.path !== "_quarto.yml")
         throw new PolicyError("Only _quarto.yml configuration is supported");
       yaml(f.source || "");

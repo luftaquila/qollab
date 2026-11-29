@@ -182,6 +182,42 @@ describe("source preservation", () => {
   });
 });
 describe("render and archive boundaries", () => {
+  it("accepts web pagination and application sidecars alongside PDF configuration", () => {
+    expect(() =>
+      renderPolicy([
+        {
+          path: "rules.qmd",
+          source: "---\nsplit-level: 2\nformat: typst\n---\n\n[EV] Body",
+        },
+        {
+          path: "_quarto.yml",
+          source: "header-includes: '#show regex(\"EV\"): strong'",
+        },
+        {
+          path: "_qollab-web.yml",
+          source:
+            'version: 1\nchips: {EV: {color: "#1E40AF", background: "#DBEAFE", border: "#93C5FD"}}',
+        },
+        { path: "source-map.yml", source: "clauses: []\n" },
+      ]),
+    ).not.toThrow();
+    expect(() =>
+      renderPolicy([{ path: "other.yml", source: "pre-render: evil.sh" }]),
+    ).toThrow();
+  });
+  it.each([0, 7, 1.5, "two", { command: "evil" }])(
+    "rejects invalid web pagination %s",
+    (value) => {
+      expect(() =>
+        renderPolicy([
+          {
+            path: "rules.qmd",
+            source: `---\nsplit-level: ${JSON.stringify(value)}\n---\n`,
+          },
+        ]),
+      ).toThrow();
+    },
+  );
   it.each([
     "filters: [evil.lua]",
     "pre-render: evil.sh",
@@ -224,14 +260,22 @@ describe("render and archive boundaries", () => {
         { path: "report.qmd", source: "---\nformat: typst\n---\n\n본문" },
       ]),
     ).not.toThrow());
-  it.each(["../x.typ", "/etc/x.typ", "template/x.tex", ".qollab/typst-show.typ", "a/../b.typ", "C:/x.typ"])(
-    "rejects the template partial %s",
-    (partial) =>
-      expect(() =>
-        renderPolicy([
-          { path: "_quarto.yml", source: `format:\n  typst:\n    template-partials: ["${partial}"]` },
-        ]),
-      ).toThrow("Template partials must be .typ files in the project"),
+  it.each([
+    "../x.typ",
+    "/etc/x.typ",
+    "template/x.tex",
+    ".qollab/typst-show.typ",
+    "a/../b.typ",
+    "C:/x.typ",
+  ])("rejects the template partial %s", (partial) =>
+    expect(() =>
+      renderPolicy([
+        {
+          path: "_quarto.yml",
+          source: `format:\n  typst:\n    template-partials: ["${partial}"]`,
+        },
+      ]),
+    ).toThrow("Template partials must be .typ files in the project"),
   );
   it("accepts every option the document settings panel writes", () =>
     expect(() =>
@@ -284,15 +328,20 @@ describe("render and archive boundaries", () => {
     "CJKmainfont: Nanum Gothic",
     "pdf-engine: pdflatex",
     "format:\n  pdf:\n    pdf-engine: tectonic",
-  ])(
-    "rejects %s",
-    (source) =>
-      expect(() => renderPolicy([{ path: "_quarto.yml", source }])).toThrow(),
+  ])("rejects %s", (source) =>
+    expect(() => renderPolicy([{ path: "_quarto.yml", source }])).toThrow(),
   );
-  it.each(["scrreprt", "scrbook", "book"])("accepts document class %s", (documentclass) =>
-    expect(() =>
-      renderPolicy([{ path: "_quarto.yml", source: `documentclass: ${documentclass}\nmainfont: Pretendard` }]),
-    ).not.toThrow(),
+  it.each(["scrreprt", "scrbook", "book"])(
+    "accepts document class %s",
+    (documentclass) =>
+      expect(() =>
+        renderPolicy([
+          {
+            path: "_quarto.yml",
+            source: `documentclass: ${documentclass}\nmainfont: Pretendard`,
+          },
+        ]),
+      ).not.toThrow(),
   );
   it("rejects executing cells", () =>
     expect(() =>
@@ -317,7 +366,9 @@ describe("render and archive boundaries", () => {
             zipSync({
               "report.qmd": Buffer.from("# x\n"),
               "template.tex": Buffer.from("\\usepackage{tikz}\n"),
-              "unicode-math.sty": Buffer.from("\\ProvidesPackage{unicode-math}\n"),
+              "unicode-math.sty": Buffer.from(
+                "\\ProvidesPackage{unicode-math}\n",
+              ),
             }),
           ),
         ),
@@ -347,10 +398,21 @@ describe("text color and underline", () => {
         "수정 [밑줄 글자]{.underline} 와 **\\textcolor{red}{빨강 50\\%}** 그리고 \\textcolor[HTML]{1C7667}{청록 \\ul{밑줄}}.\n",
       d = decode(source, rt);
     expect(d.doc.firstChild!.type.name).toBe("paragraph");
-    const marks = d.doc.firstChild!.toJSON().content.map((n: any) =>
-      (n.marks || []).map((m: any) => m.attrs?.color ?? m.type).join("+"),
-    );
-    expect(marks).toEqual(["", "qollab_underline", "", "strong+red", "", "#1C7667", "#1C7667+qollab_underline", ""]);
+    const marks = d.doc
+      .firstChild!.toJSON()
+      .content.map((n: any) =>
+        (n.marks || []).map((m: any) => m.attrs?.color ?? m.type).join("+"),
+      );
+    expect(marks).toEqual([
+      "",
+      "qollab_underline",
+      "",
+      "strong+red",
+      "",
+      "#1C7667",
+      "#1C7667+qollab_underline",
+      "",
+    ]);
     expect(encode(d.doc, d.preservation, rt)).toBe(source);
   });
   it("round trips nested formatting and characters special to Markdown or LaTeX", () => {
@@ -367,13 +429,18 @@ describe("text color and underline", () => {
         text(" 빨강 ", red),
         text("굵은 빨강", s.marks.strong.create(), red),
         text(" "),
-        text("특수 *별* [괄호] {중괄호} \\역 50% $5 a_b #1 & ~ ^ `틱` <a>", teal),
+        text(
+          "특수 *별* [괄호] {중괄호} \\역 50% $5 a_b #1 & ~ ^ `틱` <a>",
+          teal,
+        ),
         text(" "),
         text("밑줄", underline),
       ]),
     ]);
     const output = encode(doc, decode("", rt).preservation, rt);
-    expect(output).toContain("\\textcolor{red}{\\ul{빨강 밑줄} 빨강 \\textbf{굵은 빨강}}");
+    expect(output).toContain(
+      "\\textcolor{red}{\\ul{빨강 밑줄} 빨강 \\textbf{굵은 빨강}}",
+    );
     const back = decode(output, rt);
     expect(back.doc.firstChild!.content.eq(doc.firstChild!.content)).toBe(true);
   });
@@ -392,12 +459,21 @@ describe("LaTeX commands, display math and figures in lists", () => {
     d.doc.descendants((n) => {
       if (n.type.name === "qollab_tex") chips.push(n.attrs.source);
     });
-    expect(chips).toEqual(["\\ref{wheels:torque}", "\\cref{fig-a}", "\\label{note:a}", "\\smallpar"]);
+    expect(chips).toEqual([
+      "\\ref{wheels:torque}",
+      "\\cref{fig-a}",
+      "\\label{note:a}",
+      "\\smallpar",
+    ]);
     expect(out).toBe(source.trimEnd());
   });
   it("keeps a hard break before a chip", () => {
-    const { out } = fresh("벌크헤드 (Bulkhead)\\\n\\label{bulkhead}\n벌크헤드란 앞부분이다.\n");
-    expect(out).toBe("벌크헤드 (Bulkhead)\\\n\\label{bulkhead}\n벌크헤드란 앞부분이다.");
+    const { out } = fresh(
+      "벌크헤드 (Bulkhead)\\\n\\label{bulkhead}\n벌크헤드란 앞부분이다.\n",
+    );
+    expect(out).toBe(
+      "벌크헤드 (Bulkhead)\\\n\\label{bulkhead}\n벌크헤드란 앞부분이다.",
+    );
   });
   it("leaves commands that take text alone", () => {
     const { d } = fresh("\\textbf{굵게} \\emph{기울임}\n");
@@ -406,11 +482,15 @@ describe("LaTeX commands, display math and figures in lists", () => {
     expect(chips).toBe(0);
   });
   it("writes display math inside a paragraph back with double dollars", () => {
-    const { out } = fresh("회전수는 다음과 같다. $$\\frac{a}{b}\;\\mathrm{rpm}$$\n");
+    const { out } = fresh(
+      "회전수는 다음과 같다. $$\\frac{a}{b}\;\\mathrm{rpm}$$\n",
+    );
     expect(out).toBe("회전수는 다음과 같다. $$\\frac{a}{b}\;\\mathrm{rpm}$$");
   });
   it("drops the space LaTeX ignores after \\textcolor's color", () => {
-    const { out } = fresh("1. \\textcolor{blue}{ 파란 항목}\n\n   1. 하위 항목\n");
+    const { out } = fresh(
+      "1. \\textcolor{blue}{ 파란 항목}\n\n   1. 하위 항목\n",
+    );
     expect(out).toBe("1. \\textcolor{blue}{파란 항목}\n\n   1. 하위 항목");
   });
   it("edits figures inside list items visually", () => {
@@ -419,41 +499,72 @@ describe("LaTeX commands, display math and figures in lists", () => {
     const { d, out } = fresh(source);
     expect(d.doc.firstChild!.type.name).toBe("ordered_list");
     let figure: any;
-    d.doc.descendants((n) => void (n.type.name === "image-block" && (figure = n.attrs)));
-    expect(figure).toMatchObject({ src: "assets/hose.jpg", caption: "연료 호스", identifier: "fig-hose", width: "40%" });
-    expect(out).toContain('![연료 호스](assets/hose.jpg){#fig-hose width="40%"}');
+    d.doc.descendants(
+      (n) => void (n.type.name === "image-block" && (figure = n.attrs)),
+    );
+    expect(figure).toMatchObject({
+      src: "assets/hose.jpg",
+      caption: "연료 호스",
+      identifier: "fig-hose",
+      width: "40%",
+    });
+    expect(out).toContain(
+      '![연료 호스](assets/hose.jpg){#fig-hose width="40%"}',
+    );
     // Written back, the list decodes to the same document.
     expect(decode(out, getRuntime()).doc.eq(d.doc)).toBe(true);
   });
   it("keeps a list raw when its figure has attributes the editor does not know", () => {
-    const d = decode("1. 항목\n\n   ![그림](a.png){#fig-a fig-pos=\"H\"}\n", getRuntime());
+    const d = decode(
+      '1. 항목\n\n   ![그림](a.png){#fig-a fig-pos="H"}\n',
+      getRuntime(),
+    );
     expect(d.doc.firstChild!.type.name).toBe("qollab_raw");
   });
   it("edits a list visually around a raw LaTeX block in an item", () => {
-    const table = "```{=latex}\n\\begin{tblr}{hlines}\n  가 & 나 \\\\\n\n  다 & 라 \\\\\n\\end{tblr}\n```";
-    const nested = table.split("\n").map((l) => (l ? "      " + l : l)).join("\n");
+    const table =
+      "```{=latex}\n\\begin{tblr}{hlines}\n  가 & 나 \\\\\n\n  다 & 라 \\\\\n\\end{tblr}\n```";
+    const nested = table
+      .split("\n")
+      .map((l) => (l ? "      " + l : l))
+      .join("\n");
     const source = `1. 재료\n\n   1. 증빙자료를 제출한다.\n\n${nested}\n\n   * 나머지 프레임\n\n2. 대체 재료\n`;
     const { d, out } = fresh(source);
     expect(d.doc.childCount).toBe(1);
     expect(d.doc.firstChild!.type.name).toBe("ordered_list");
     const raws: string[] = [];
-    d.doc.descendants((n) => void (n.type.name === "qollab_raw" && raws.push(n.textContent)));
+    d.doc.descendants(
+      (n) => void (n.type.name === "qollab_raw" && raws.push(n.textContent)),
+    );
     expect(raws).toEqual([table]);
     expect(out).toBe(source.trimEnd());
     // Copied text holds the block as written, not a code fence around it.
     const rt = getRuntime();
-    expect(rt.serialize(rt.schema.node("doc", null, [rt.schema.nodes.qollab_raw.create(null, rt.schema.text(table))]))).toBe(table + "\n");
+    expect(
+      rt.serialize(
+        rt.schema.node("doc", null, [
+          rt.schema.nodes.qollab_raw.create(null, rt.schema.text(table)),
+        ]),
+      ),
+    ).toBe(table + "\n");
   });
   it("keeps a list raw when its LaTeX block is not indented with spaces", () => {
-    const d = decode("1. 항목\n\n\t```{=latex}\n\t\\relax\n\t```\n", getRuntime());
+    const d = decode(
+      "1. 항목\n\n\t```{=latex}\n\t\\relax\n\t```\n",
+      getRuntime(),
+    );
     expect(d.doc.firstChild!.type.name).toBe("qollab_raw");
   });
   it("reads references and labels inside a text color", () => {
-    const source = "\\textcolor{blue}{셀은 \\ref{loads}의 조건에서 80\\% 이상 고정한다.} \\label{cells}\n";
+    const source =
+      "\\textcolor{blue}{셀은 \\ref{loads}의 조건에서 80\\% 이상 고정한다.} \\label{cells}\n";
     const { d, out } = fresh(source);
     const marks: string[] = [];
     d.doc.descendants((n) => {
-      if (n.type.name === "qollab_tex") marks.push(n.attrs.source + ":" + n.marks.map((m) => m.attrs.color).join());
+      if (n.type.name === "qollab_tex")
+        marks.push(
+          n.attrs.source + ":" + n.marks.map((m) => m.attrs.color).join(),
+        );
     });
     expect(marks).toEqual(["\\ref{loads}:blue", "\\label{cells}:"]);
     expect(out).toBe(source.trimEnd());
@@ -461,10 +572,20 @@ describe("LaTeX commands, display math and figures in lists", () => {
   it("keeps text raw when Markdown escapes sit inside a LaTeX argument", () => {
     const rt = getRuntime();
     // Visual text would hold `50%`, which LaTeX reads as a comment.
-    expect(decode("효율은 \\textbf{50\\%} 이상이다.\n", rt).doc.firstChild!.type.name).toBe("qollab_raw");
-    expect(decode("효율은 50\\% 이상이다. \\textbf{굵게}\n", rt).doc.firstChild!.type.name).toBe("qollab_raw");
+    expect(
+      decode("효율은 \\textbf{50\\%} 이상이다.\n", rt).doc.firstChild!.type
+        .name,
+    ).toBe("qollab_raw");
+    expect(
+      decode("효율은 50\\% 이상이다. \\textbf{굵게}\n", rt).doc.firstChild!.type
+        .name,
+    ).toBe("qollab_raw");
     // Escapes alone, colors and math stay visual.
-    for (const source of ["효율은 50\\% \\[참고\\] 이상이다.\n", "\\textcolor{red}{50\\%} 이상\n", "$\\frac{a}{b}\\,dx$ 와 \\[E\\]\n"])
+    for (const source of [
+      "효율은 50\\% \\[참고\\] 이상이다.\n",
+      "\\textcolor{red}{50\\%} 이상\n",
+      "$\\frac{a}{b}\\,dx$ 와 \\[E\\]\n",
+    ])
       expect(decode(source, rt).doc.firstChild!.type.name).toBe("paragraph");
   });
 });
