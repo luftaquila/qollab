@@ -404,7 +404,7 @@ describe("sheet-driven document changes", () => {
       "Seats meet \\ref{materials}. Brakes follow \\ref{c4}.",
     );
   });
-  it("prints a clause introduced after this edition with its year after the lead paragraph", () => {
+  it("prints a clause introduced after this edition as a quote ending with its year chip", () => {
     const config: Connection = {
       ...connection,
       decisions: [{ value: "Approve", action: "replace" }],
@@ -461,12 +461,12 @@ describe("sheet-driven document changes", () => {
     clauses = sourceClauses(rows("Next year"), config, clauses);
     expect(clauses.map((c) => c.draft.final)).toEqual([
       "Wheels are round.",
-      "Tests include: (2028년 도입)\n\n- shake\n- tilt",
-      "(2028년 도입)\n\n- only a list",
+      "> Tests include:\n>\n> - shake\n> - tilt\n>\n> [2028년 도입]",
+      "> - only a list\n>\n> [2028년 도입]",
     ]);
     bindTargets(clauses, [{ id: fileId, source }], 2027);
     expect(patchDocument(source, clauses.slice(1), 2027, fileId, clauses)).toBe(
-      "# Rules {#rules}\n\n## Clause {#c1}\n\nWheels are round.\n\n## Clause {#c2}\n\nTests include: (2028년 도입)\n\n- shake\n- tilt\n\n## Clause {#c3}\n\n(2028년 도입)\n\n- only a list\n\n",
+      "# Rules {#rules}\n\n## Clause {#c1}\n\nWheels are round.\n\n## Clause {#c2}\n\n> Tests include:\n>\n> - shake\n> - tilt\n>\n> [2028년 도입]\n\n## Clause {#c3}\n\n> - only a list\n>\n> [2028년 도입]\n\n",
     );
     // A timing without a year still keeps the clause out of the document.
     clauses = sourceClauses(rows("Undecided"), config, clauses);
@@ -764,7 +764,7 @@ describe("final wording from the sheet", () => {
     ]);
     const finals = [
       "Tests: (2028년 도입)\n\n- shake",
-      "Translated text (2028년 도입)",
+      "> Translated text [2028년 도입]",
       "Final three",
       "Final four",
       "Final five (2027년 적용)",
@@ -832,7 +832,7 @@ describe("final wording from the sheet", () => {
     ]);
     expect(before.map((c) => c.draft.final)).toEqual([
       "Translated text",
-      "Existing text (2028년 도입)",
+      "> Existing text [2028년 도입]",
       "Translated text",
       "Translated text",
       "Translated text",

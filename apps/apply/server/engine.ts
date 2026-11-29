@@ -213,15 +213,26 @@ export interface Section {
 /** A proposal without an introduction year, or one not introduced at all, stays in review storage. */
 export const scheduledText = (draft: Draft) =>
   !draft.deferred && draft.year !== null ? draft.final.trim() : "";
-/** A clause introduced after this edition is printed with its year after the lead paragraph. */
+/**
+ * A clause introduced after this edition is printed as a quote that ends with
+ * its year as a chip ([2028년 도입]); the web and PDF show such a quote in the
+ * chip's colours.
+ */
 function announce(text: string, year: number) {
-  const note = `(${year}년 도입)`,
-    end = text.search(/\n[ \t]*\n/),
-    lead = end < 0 ? text : text.slice(0, end);
-  // A list, table, figure or fenced block cannot take trailing words, so the note leads it.
-  if (/^(?:(?:[-*+]|\d+[.)])\s|[|!<>#:$`~])/.test(lead))
-    return `${note}\n\n${text}`;
-  return lead.trimEnd() + " " + note + text.slice(lead.length);
+  const chip = `[${year}년 도입]`,
+    body = text.trimEnd(),
+    last = body
+      .split(/\n[ \t]*\n/)
+      .at(-1)!
+      .trimStart();
+  // A list, table, figure or fenced block cannot take trailing words, so the chip follows it.
+  const marked = /^(?:(?:[-*+]|\d+[.)])\s|[|!<>#:$`~])/.test(last)
+    ? `${body}\n\n${chip}`
+    : `${body} ${chip}`;
+  return marked
+    .split("\n")
+    .map((line) => (line.trim() ? `> ${line}` : ">"))
+    .join("\n");
 }
 const ruleCode = /^[A-Z]{1,4} ?\d+(?:\.\d+)*$/;
 /**
