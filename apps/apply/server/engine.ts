@@ -64,6 +64,7 @@ export function sourceClauses(
   values: unknown[][],
   c: Connection,
   old: Clause[],
+  files: DocumentSource[] = [],
 ): Clause[] {
   const groups: any[] = [];
   const context = c.columns.context.map(() => "");
@@ -201,8 +202,9 @@ export function sourceClauses(
       draft,
     };
   });
-  return finalizeProposals(clauses, c);
+  return finalizeProposals(clauses, c, files);
 }
+type DocumentSource = { id: string; source?: string };
 export interface Section {
   label: string;
   title: string;
@@ -241,8 +243,23 @@ const ruleCode = /^[A-Z]{1,4} ?\d+(?:\.\d+)*$/;
  * that target is part of this edition; codes whose target is deferred,
  * undecided or ambiguous stay plain text. A clause introduced after this
  * edition carries its introduction year.
+ *
+ * A section is matched by the title it has in the document now. The heading
+ * a placement keeps is a copy from when the clause was last placed, so it is
+ * only used for a section the document no longer has.
  */
-export function finalizeProposals(clauses: Clause[], connection: Connection) {
+export function finalizeProposals(
+  clauses: Clause[],
+  connection: Connection,
+  files: DocumentSource[] = [],
+) {
+  const titles = new Map(
+    files.flatMap((f) =>
+      f.source === undefined
+        ? []
+        : [[f.id, new Map(sections(f.source).map((s) => [s.label, s.title]))]],
+    ),
+  );
   const targets = new Map<string, Map<string, Set<string>>>();
   for (const c of clauses) {
     const d = c.draft;
@@ -256,7 +273,9 @@ export function finalizeProposals(clauses: Clause[], connection: Connection) {
     };
     add(c.key, d.anchor);
     for (const parent of d.placement?.parents ?? []) {
-      const title = sections(parent.heading + "\n")[0]?.title,
+      const title =
+          titles.get(d.fileId)?.get(parent.label) ??
+          sections(parent.heading + "\n")[0]?.title,
         value = title && c.context.find((v) => v.endsWith(" " + title));
       if (value) add(value.slice(0, -title.length).trim(), parent.label);
     }

@@ -404,6 +404,73 @@ describe("sheet-driven document changes", () => {
       "Seats meet \\ref{materials}. Brakes follow \\ref{c4}.",
     );
   });
+  it("links a section code by the title the document gives that section now", () => {
+    const config: Connection = {
+      ...connection,
+      decisions: [{ value: "Approve", action: "replace" }],
+      timings: [{ value: "This edition", year: "edition" }],
+    };
+    const row = (key: string, context: string, text: string) => [
+      key,
+      context,
+      text,
+      "",
+      "",
+      "",
+      "Approve",
+      "This edition",
+    ];
+    const rows = [
+      row(
+        "A 6.10.1",
+        "A 6.10 [EV] Work",
+        "Outside A 6.11 work in the paddock.",
+      ),
+      row("A 6.11.1", "A 6.11 [EV] Battery work", "Open the TSAC there."),
+    ];
+    const fileId = randomUUID(),
+      // The section was renamed after these placements were stored.
+      source =
+        "## [EV] Work {#work}\n\n### Clause {#c1}\n\nOutside \\ref{battery} work in the paddock.\n\n## [EV] Battery work {#battery}\n\n### Clause {#c2}\n\nOpen the TSAC there.\n";
+    let clauses = sourceClauses(rows, config, []);
+    clauses.forEach((c, i) => {
+      const old = [
+        "## [EV only] Work {#work}",
+        "## [EV only] Battery work {#battery}",
+      ];
+      c.draft = {
+        ...c.draft,
+        fileId,
+        anchor: `c${i + 1}`,
+        placement: {
+          heading: `### Clause {#c${i + 1}}`,
+          parents: [{ label: i ? "battery" : "work", heading: old[i] }],
+        },
+      };
+    });
+    // The stored copy no longer matches the sheet, so it cannot link.
+    expect(sourceClauses(rows, config, clauses)[0].draft.final).toBe(
+      "Outside A 6.11 work in the paddock.",
+    );
+    clauses = bindTargets(
+      sourceClauses(rows, config, clauses, [{ id: fileId, source }]),
+      [{ id: fileId, source }],
+      2027,
+    );
+    expect(clauses[0].draft.final).toBe(
+      "Outside \\ref{battery} work in the paddock.",
+    );
+    expect(clauses.map((c) => c.matches)).toEqual([true, true]);
+    // A section the document no longer has still falls back to the stored copy.
+    const kept = structuredClone(clauses);
+    kept[1].draft.placement!.parents[0].heading =
+      "## [EV] Battery work {#battery}";
+    expect(
+      finalizeProposals(kept, config, [
+        { id: fileId, source: source.replace("{#battery}", "{#elsewhere}") },
+      ])[0].draft.final,
+    ).toBe("Outside \\ref{battery} work in the paddock.");
+  });
   it("prints a clause introduced after this edition as a quote ending with its year chip", () => {
     const config: Connection = {
       ...connection,

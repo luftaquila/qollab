@@ -123,10 +123,10 @@ export async function createApplyApp(options: ApplyOptions) {
     if (!state.connection) throw new ApplyError("CONNECTION_REQUIRED", 409);
     return state.connection;
   };
-  async function fresh(state: State) {
+  async function fresh(state: State, files: { id: string; source?: string }[]) {
     const c = connection(state);
     const values = await sheets.read(c.spreadsheetId, sourceRange(c));
-    return { clauses: sourceClauses(values, c, state.clauses) };
+    return { clauses: sourceClauses(values, c, state.clauses, files) };
   }
   const selected = (clauses: Clause[], ids: string[]) =>
     ids.map((id) => {
@@ -197,7 +197,7 @@ export async function createApplyApp(options: ApplyOptions) {
       { project } = await context(req, id);
     const state = store.get(id);
     if (state.connection) {
-      finalizeProposals(state.clauses, state.connection);
+      finalizeProposals(state.clauses, state.connection, project.data.files);
       bindTargets(state.clauses, project.data.files, state.connection.year);
     }
     return {
@@ -285,7 +285,7 @@ export async function createApplyApp(options: ApplyOptions) {
       const c = connection(state);
       const values = await sheets.read(c.spreadsheetId, sourceRange(c));
       const incoming = bindTargets(
-        sourceClauses(values, c, state.clauses),
+        sourceClauses(values, c, state.clauses, project.data.files),
         project.data.files,
         c.year,
       );
@@ -316,7 +316,7 @@ export async function createApplyApp(options: ApplyOptions) {
       expectVersion(state, body.version);
       const clause = state.clauses.find((c) => c.id === cid);
       if (!clause) throw new ApplyError("NOT_FOUND", 404);
-      const current = await fresh(state),
+      const current = await fresh(state, project.data.files),
         actual = current.clauses.find((c) => c.id === cid);
       if (!actual || actual.sourceHash !== clause.sourceHash)
         throw new ApplyError("SOURCE_CHANGED", 409);
@@ -333,7 +333,7 @@ export async function createApplyApp(options: ApplyOptions) {
         placement,
       };
       state.clauses = bindTargets(
-        (await fresh(state)).clauses,
+        (await fresh(state, project.data.files)).clauses,
         project.data.files,
         connection(state).year,
       );
@@ -354,7 +354,7 @@ export async function createApplyApp(options: ApplyOptions) {
     return lock(id, async () => {
       const state = store.get(id);
       expectVersion(state, body.version);
-      const current = await fresh(state);
+      const current = await fresh(state, project.data.files);
       current.clauses = bindTargets(
         current.clauses,
         project.data.files,
@@ -467,7 +467,10 @@ export async function createApplyApp(options: ApplyOptions) {
       if (existing) throw new ApplyError("RECOVERY_REQUIRED", 409);
       const plan = store.getPlan(planId, id);
       expectVersion(state, plan.version);
-      const current = await fresh(state),
+      // The plan's document is the one the preview read its titles from.
+      const current = await fresh(state, [
+          { id: plan.fileId, source: plan.before },
+        ]),
         clauses = selected(current.clauses, plan.ids);
       if (digest(clauses.map((c) => c.sourceHash)) !== plan.sourceDigest)
         throw new ApplyError("SOURCE_CHANGED", 409);
