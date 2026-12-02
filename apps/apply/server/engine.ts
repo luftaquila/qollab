@@ -638,8 +638,15 @@ function validatePatched(
     );
   return result;
 }
+// A label is an identifier in an attribute block, alone or with other attributes
+// ({#scope}, {#fig-one width=50%}, {.wide #fig-one}), or a LaTeX \label{…}.
+const labelPattern = (label = "[a-zA-Z][\\w:-]*") =>
+  new RegExp(
+    `\\{(?:[^{}\\n]*?\\s)?#(${label})(?=[\\s}])[^{}\\n]*\\}|\\\\label\\{(${label})\\}`,
+    "g",
+  );
 const labelsOf = (s: string) =>
-  [...s.matchAll(/(?:\{#|\\label\{)([a-zA-Z][\w:-]*)\}/g)].map((m) => m[1]);
+  [...s.matchAll(labelPattern())].map((m) => m[1] || m[2]);
 const referencePattern = () => /\\ref\{([\w:-]+)\}|\]\(#([\w:-]+)\)/g;
 const labelNames: Record<string, string> = {
   fig: "그림",
@@ -712,7 +719,7 @@ export function brokenReferences(
         )
         .map((c) => c.id);
     } else {
-      const at = source.search(new RegExp(`(?:\\{#|\\\\label\\{)${label}\\}`));
+      const at = source.search(labelPattern(label));
       const holder = at < 0 ? undefined : clauseAt(before, at).find((h) => h.c);
       const kind = labelNames[labelKind(label)] || "라벨";
       if (holder?.c) {

@@ -287,6 +287,25 @@ describe("sheet-driven document changes", () => {
       "DUPLICATE_DOCUMENT_LABEL",
     );
   });
+  it("knows labels that share their attribute block with other attributes", () => {
+    const c = clause(),
+      source = "# Chapter {#scope}\nold text\n";
+    // A figure with a width, referenced from the same text.
+    c.draft.final =
+      "See \\ref{fig-one}.\n\n![One](one.png){#fig-one width=50%}\n\n![Two](two.png){.wide #fig-two}\n\n\\ref{fig-two}";
+    expect(patchDocument(source, [c], 2027, c.draft.fileId)).toBe(
+      source.replace("old text", c.draft.final),
+    );
+    // Such a label still counts as a duplicate, and a prefix is not a label.
+    c.draft.final = "![One](one.png){#scope width=50%}";
+    expect(() => patchDocument(source, [c], 2027, c.draft.fileId)).toThrow(
+      "DUPLICATE_DOCUMENT_LABEL",
+    );
+    c.draft.final = "![One](one.png){#fig-onex width=50%} \\ref{fig-one}";
+    expect(() => patchDocument(source, [c], 2027, c.draft.fileId)).toThrow(
+      "BROKEN_REFERENCE",
+    );
+  });
   it("names both clauses of a reference that sheet decisions would break, before and during comparison", () => {
     const fileId = randomUUID(),
       source =
