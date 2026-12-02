@@ -43,6 +43,7 @@ const hash = (s: string) =>
   createHash("sha256").update(s).digest("hex").slice(0, 16);
 // Invalidate generated themes while retaining old chunks for already-open tabs.
 const siteGenerations = [
+  "websites-v6",
   "websites-v5",
   "websites-v4",
   "websites-v3",
