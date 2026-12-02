@@ -64,7 +64,7 @@ const escape = (s: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const siteCss = `.document-content li[data-marker]{position:relative;list-style:none}.document-content li[data-marker]::before{content:attr(data-marker);position:absolute;right:calc(100% + .5em);white-space:nowrap}.document-content .document-table{overflow:auto}.document-content .document-table table{width:100%;display:table}.document-content figure{margin:24px 0;text-align:center}.document-content figure img{max-width:100%;height:auto;margin:auto}.document-content figcaption{font-size:.9em;margin-top:8px}.document-content .katex-display{overflow:auto}`;
+const siteCss = `.document-content li[data-marker]{position:relative;list-style:none}.document-content li[data-marker]::before{content:attr(data-marker);position:absolute;right:calc(100% + .5em);white-space:nowrap}.document-content .document-table{overflow:auto}.document-content .document-table table{width:100%;display:table}.document-content figure{margin:24px 0;text-align:center}.document-content figure img{max-width:100%;height:auto;margin:auto}.document-content figcaption{font-size:.9em;margin-top:8px}.document-content .katex-display{overflow:auto}.VPLocalSearchBox .toggle-layout-button{display:none}`;
 /** Each build has only this project's content, local search index, theme and assets. */
 export async function buildWebsite(project: Project, portable = false) {
   const root = siteRoot(project.id, project.revision, portable),
@@ -200,6 +200,8 @@ import 'katex/dist/katex.min.css';
 ${popoverScript}
 export default {extends:DefaultTheme,enhanceApp(){
   if(typeof window === 'undefined')return;
+  // detailedView only sets the first default; a reader's earlier choice is stored, so restore it.
+  try{localStorage.setItem('vitepress:local-search-detailed-list','true')}catch{}
   let timer,active=true,checking=false,controller;
   const poll=async()=>{
     if(!active||document.hidden||checking)return;
@@ -243,6 +245,8 @@ export default {extends:DefaultTheme,enhanceApp(){
       search: {
         provider: "local",
         options: {
+          // Results always show the matching text; the layout toggle is hidden by siteCss.
+          detailedView: true,
           translations: {
             button: { buttonText: "검색", buttonAriaLabel: "문서 검색" },
             modal: {

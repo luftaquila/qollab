@@ -137,9 +137,21 @@ test("project-only VitePress pages search, refresh after collaboration and expor
     .click();
   await expect(reader.locator(".vp-doc")).toContainText("첫 번째 장의 본문");
   await expect(reader.locator(".vp-doc")).not.toContainText("검색용고유단어");
+  // A reader who chose the short list before still gets the matching text.
+  await reader.evaluate(() =>
+    localStorage.setItem("vitepress:local-search-detailed-list", "false"),
+  );
+  await reader.reload();
   await reader.getByRole("button", { name: "문서 검색", exact: true }).click();
   await reader.locator("#localsearch-input").fill("검색용고유단어");
   await expect(reader.locator(".VPLocalSearchBox .result")).toHaveCount(1);
+  // Results always show the matching text and offer no layout toggle.
+  await expect(
+    reader.locator(".VPLocalSearchBox .result .excerpt-wrapper"),
+  ).toHaveCount(1);
+  await expect(
+    reader.locator(".VPLocalSearchBox .toggle-layout-button"),
+  ).toBeHidden();
   await reader.locator(".VPLocalSearchBox .result").click();
   await expect(reader.locator(".vp-doc")).toContainText(
     "검색용고유단어 {{ 1 + 1 }}",
