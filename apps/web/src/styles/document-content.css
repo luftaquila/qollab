@@ -47,7 +47,8 @@
   display: block;
   margin: auto;
 }
-.qollab-document figcaption {
+.qollab-document figcaption,
+.qollab-document caption {
   font-size: 0.9em;
   font-weight: 600;
   margin: 12px 0;

@@ -7,7 +7,7 @@
 번호 표시와 변경 기록:
 
 - `PATCH /projects/:pid/numbering`: 소유자, `{ expected: Numbering | null, numbering: Numbering }`. 원문과 협업 문서 세대는 유지한다. `expected`가 저장된 설정과 다르면 `409 REVISION_CONFLICT`로 거절한다.
-- `Numbering`은 version 2이며 `headings`, `lists`, `figures`, `bullets`, `counters`, `pdf` 설정을 갖는다. 이전 version 2 설정에서 생략된 필드는 기본값으로 채운다. 모든 표시 재정의는 기본적으로 꺼져 있다. 필드와 템플릿 연결 방식은 아래 설명을 따른다.
+- `Numbering`은 version 2이며 `headings`, `lists`, `figures`, `tables`, `bullets`, `counters`, `pdf` 설정을 갖는다. 이전 version 2 설정에서 생략된 필드는 기본값으로 채운다. 모든 표시 재정의는 기본적으로 꺼져 있다. 필드와 템플릿 연결 방식은 아래 설명을 따른다.
 - `GET /projects/:pid/changes?before=<revision>`: 최신 편집 작업 100개의 작성자 이름·시작/종료 시각·파일·절 제목·변경 문구. `before`로 이전 변경을 조회한다.
 - `GET /projects/:pid/changes/:cid`: 해당 작업 시작/종료 사이의 파일별 unified patch. 같은 작성자의 같은 파일 연속 편집은 90초 간격과 최대 5분 범위로 묶는다. 다른 작성자가 끼어들면 새 작업으로 나눈다. 개별 내용 저장의 원본 로그는 그대로 보존한다. 작성자는 클라이언트 입력 대신 서버가 확인한 세션에서 기록하며 내용 저장과 같은 트랜잭션으로 확정한다.
 - `PATCH /session/name`: 익명 세션의 표시 이름 변경, `{ name }`. 해당 세션의 이후 편집에만 적용한다. 로그인 사용자는 인증 공급자의 이름을 사용한다.
@@ -35,12 +35,12 @@
 
 - `headings: { enabled, levels, rules }`, `lists: { enabled, levels }`. 레벨의 `style`, `format`, `symbols`가 숫자 모양을 정한다. `format`은 임의 문자열과 현재 숫자 `{n}`, 상위 숫자 `{1}`~`{8}`을 지원한다. 제목의 `title`은 `{label}`, `{title}`, `{h1}`~`{h6}`를 지원한다. 제목의 `reset: "parent" | "document"`로 상위 제목에서 초기화할지 문서 전체에서 이어 셀지 정한다.
 - 레벨의 `reference`는 본문 참조 문구이며 `{label}`, `{n}`, `{1}`~`{8}`, `{h1}`~`{h6}`를 지원한다. `referenceStyle`은 참조의 숫자 모양을 정한다. 따라서 목록에는 원문자를, 참조에는 십진 숫자와 임의 접미사를 쓸 수 있다. `headings.rules`는 레벨 설정에 `match`를 추가한 배열이며 지정한 문자 접두사와 숫자만 비교한다. 사전 정의된 코드나 규칙은 없다.
-- `figures: { enabled, label, caption }`: `label`은 번호 레벨 설정, `caption`은 `{label}`과 `{caption}`을 포함한 자유 형식이다. Markdown의 독립 이미지와 해당 라벨 참조에 적용한다. `bullets: { enabled, symbols }`는 깊이별 글머리표다.
+- `figures: { enabled, label, caption }`: `label`은 번호 레벨 설정, `caption`은 `{label}`과 `{caption}`을 포함한 자유 형식이다. Markdown의 독립 이미지와 해당 라벨 참조에 적용한다. `tables: { enabled, label, caption }`는 같은 형식이며, Pandoc 표 캡션(표 바로 앞이나 뒤의 `: 캡션 {#tbl-…}` 문단)이 있는 표와 해당 라벨 참조에 적용한다. `bullets: { enabled, symbols }`는 깊이별 글머리표다.
 - `counters`는 `{ name, style, format, symbols, ... }` 배열이다. 웹의 raw Typst 블록에 있는 해당 이름의 함수 호출과 연결한다. PDF 템플릿의 함수는 자체 Typst counter 값으로 `document-format.counter-label(name, n)`을 호출한다. 함수 이름은 프로젝트 설정에서 명시하며 애플리케이션이 추측하지 않는다.
 - `pdf.mode: "automatic" | "template"`. 자동 모드는 기본 show 규칙으로 번호를 적용한다. 사용자 템플릿의 자체 목록 배치·제목 디자인을 보존하려면 템플릿을 명시적으로 연결한 뒤 `template` 모드를 선택한다. 모드만 변경하면 기존 템플릿의 하드코딩된 번호가 자동 변환되지는 않는다.
 - 기본 진입 템플릿은 `/.qollab/document-format.typ`을 `document-format` 모듈로 import한다. 프로젝트 partial에서 `heading-title(it, selector: heading)`, `list-label(numbers)`, `bullet-label(depth)`, `figure-caption(it)`, `reference(it)`, `counter-label(name, n)`을 호출할 수 있다. 자체 show 규칙이 원본 제목과 출력 제목을 각각 생성한다면 `heading-title`에 원본 제목만 선택하는 selector를 전달한다. `reference`는 해석된 표기 또는 `none`을 반환한다.
 - 자동 모드는 원본 제목마다 번호를 붙인 출력 제목을 만들고, 이 출력 제목이 기본 배치와 PDF 책갈피의 글자가 된다. 제목을 원본 제목에서 직접 배치하는 템플릿은 첫 제목 전에 `document-format.copy-title.update(_ => title => ...)`로 출력 제목을 바꿀 수 있다. 예를 들어 본문의 칩 표기를 책갈피에서 뺄 수 있다. 함수는 번호를 붙인 제목 콘텐츠를 받아 콘텐츠나 문자열을 반환한다. 지정하지 않으면 출력 제목은 그대로이다.
-- `/.qollab/document-numbering.json`에는 현재 원문으로 해석한 `settings`, `headings`, `figures`, `references`가 들어간다. 웹과 브라우저 PDF가 같은 모듈로 계산하며, 서버 PDF는 빌드 요청 시점의 결과를 입력 스냅샷에 보관한다. 내부 두 파일은 프로젝트 파일에서 덮어쓸 수 없다. 임의의 Typst 코드 실행 결과 전체를 HTML로 변환하는 기능은 아니다.
+- `/.qollab/document-numbering.json`에는 현재 원문으로 해석한 `settings`, `headings`, `figures`, `tables`, `references`가 들어간다. 웹과 브라우저 PDF가 같은 모듈로 계산하며, 서버 PDF는 빌드 요청 시점의 결과를 입력 스냅샷에 보관한다. 내부 두 파일은 프로젝트 파일에서 덮어쓸 수 없다. 임의의 Typst 코드 실행 결과 전체를 HTML로 변환하는 기능은 아니다.
 
 ## 사용자 REST
 

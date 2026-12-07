@@ -123,6 +123,84 @@ describe("shared document numbering", () => {
     expect(web.html).toContain("<figcaption>설명 (Plate 1)</figcaption>");
     expect(web.html).toContain('href="#item">Article 1 / item 1</a>');
   });
+  it("numbers captioned tables before or after them, also inside quotes, and links their labels", () => {
+    const cfg = settings();
+    cfg.tables.enabled = true;
+    cfg.tables.label.format = "표 {n}";
+    cfg.tables.caption = "{label}: {caption}";
+    const tables = `\\ref{tbl-first}와 \\ref{tbl-quoted}를 본다.
+
+| a | b |
+| --- | --- |
+| 1 | 2 |
+
+: 첫 표 {#tbl-first}
+
+| 캡션 | 없음 |
+| --- | --- |
+| 3 | 4 |
+
+> | c | d |
+> | --- | --- |
+> | 5 | 6 |
+>
+> : 인용 표 {#tbl-quoted}
+>
+> [2028년 도입]
+
+Table: 앞에 둔 캡션
+
+| e | f |
+| --- | --- |
+| 7 | 8 |
+`;
+    const index = numberDocument(tables, cfg);
+    expect(index.tables.map((t) => t.caption)).toEqual([
+      "표 1: 첫 표",
+      "표 2: 인용 표",
+      "표 3: 앞에 둔 캡션",
+    ]);
+    expect(index.references).toMatchObject({
+      "tbl-first": "표 1",
+      "tbl-quoted": "표 2",
+    });
+    const pdf = preparePdf(
+      { "main.qmd": new TextEncoder().encode(tables) },
+      "main.qmd",
+      cfg,
+    );
+    expect(
+      JSON.parse(
+        new TextDecoder().decode(pdf.assets[".qollab/document-numbering.json"]),
+      ),
+    ).toEqual(index);
+    const web = renderDocument(tables, {
+      project: "p",
+      path: "main.qmd",
+      numbering: cfg,
+    });
+    expect(web.html).toContain(
+      '<table id="tbl-first"><caption>표 1: 첫 표</caption>',
+    );
+    expect(web.html).toContain(
+      '<table id="tbl-quoted"><caption>표 2: 인용 표</caption>',
+    );
+    expect(web.html).toContain("<table><caption>표 3: 앞에 둔 캡션</caption>");
+    expect(web.html).toContain('href="#tbl-first">표 1</a>');
+    expect(web.html).toContain('href="#tbl-quoted">표 2</a>');
+    expect(web.html).not.toContain("{#tbl-");
+    expect(web.html).not.toContain("Table:");
+    expect(web.html.match(/<caption>/g)).toHaveLength(3);
+    cfg.tables.enabled = false;
+    const plain = renderDocument(tables, {
+      project: "p",
+      path: "main.qmd",
+      numbering: cfg,
+    });
+    expect(plain.html).toContain(
+      '<table id="tbl-first"><caption>첫 표</caption>',
+    );
+  });
   it("resolves only explicit prefixes and keeps rich title content available to Typst", () => {
     const cfg = settings();
     cfg.headings.rules = [

@@ -23,6 +23,11 @@ const dirty = computed(
     JSON.stringify(settings.value) !==
     JSON.stringify(expected.value || defaultNumbering()),
 );
+// Figures and tables share one caption numbering form.
+const captionKinds = [
+  { key: "figures", name: "그림", caption: "그림 설명" },
+  { key: "tables", name: "표", caption: "표 캡션" },
+] as const;
 const styleNames = Object.fromEntries(
   numberStyles.map((style) => [
     style,
@@ -72,7 +77,7 @@ async function save() {
   <details class="numbering-settings">
     <summary>번호 표시 설정</summary>
     <p class="field-hint">
-      제목·목록·그림·참조에 사용할 표기를 정합니다. 저장한 설정을 웹과 PDF가
+      제목·목록·그림·표·참조에 사용할 표기를 정합니다. 저장한 설정을 웹과 PDF가
       함께 사용합니다. 문서 본문은 바뀌지 않습니다.
     </p>
     <form @submit.prevent="save">
@@ -209,29 +214,31 @@ async function save() {
           ({title}), 목록 참조는 {h2} {n}항. 목록에 보이는 번호와 본문에서
           참조할 때의 번호 모양은 따로 정할 수 있습니다.
         </p>
-        <section>
+        <section v-for="kind in captionKinds" :key="kind.key">
           <label class="numbering-enable"
-            ><input type="checkbox" v-model="settings.figures.enabled" />그림
+            ><input type="checkbox" v-model="settings[kind.key].enabled" />{{
+              kind.name
+            }}
             번호 설정 사용</label
           >
           <div class="numbering-level">
             <label
               >번호 모양<select
-                aria-label="그림 번호 모양"
-                v-model="settings.figures.label.style"
-                :disabled="!settings.figures.enabled"
+                :aria-label="`${kind.name} 번호 모양`"
+                v-model="settings[kind.key].label.style"
+                :disabled="!settings[kind.key].enabled"
               >
                 <option v-for="style in numberStyles" :value="style">
                   {{ styleNames[style] }}
                 </option>
               </select></label
             >
-            <label v-if="settings.figures.label.style === 'custom'"
+            <label v-if="settings[kind.key].label.style === 'custom'"
               >기호 순서<input
-                :value="settings.figures.label.symbols.join(', ')"
-                :disabled="!settings.figures.enabled"
+                :value="settings[kind.key].label.symbols.join(', ')"
+                :disabled="!settings[kind.key].enabled"
                 @input="
-                  settings.figures.label.symbols = (
+                  settings[kind.key].label.symbols = (
                     $event.target as HTMLInputElement
                   ).value
                     .split(',')
@@ -240,31 +247,31 @@ async function save() {
                 "
             /></label>
             <label
-              >그림 번호 형식<input
-                aria-label="그림 번호 형식"
-                v-model="settings.figures.label.format"
-                :disabled="!settings.figures.enabled"
+              >{{ kind.name }} 번호 형식<input
+                :aria-label="`${kind.name} 번호 형식`"
+                v-model="settings[kind.key].label.format"
+                :disabled="!settings[kind.key].enabled"
                 maxlength="160"
             /></label>
             <label
-              >그림 캡션 형식<input
-                aria-label="그림 캡션 형식"
-                v-model="settings.figures.caption"
-                :disabled="!settings.figures.enabled"
+              >{{ kind.name }} 캡션 형식<input
+                :aria-label="`${kind.name} 캡션 형식`"
+                v-model="settings[kind.key].caption"
+                :disabled="!settings[kind.key].enabled"
                 maxlength="200"
             /></label>
             <label
-              >그림 참조 형식<input
-                aria-label="그림 참조 형식"
-                v-model="settings.figures.label.reference"
-                :disabled="!settings.figures.enabled"
+              >{{ kind.name }} 참조 형식<input
+                :aria-label="`${kind.name} 참조 형식`"
+                v-model="settings[kind.key].label.reference"
+                :disabled="!settings[kind.key].enabled"
                 maxlength="200"
             /></label>
             <label
               >참조 번호 모양<select
-                aria-label="그림 참조 번호 모양"
-                v-model="settings.figures.label.referenceStyle"
-                :disabled="!settings.figures.enabled"
+                :aria-label="`${kind.name} 참조 번호 모양`"
+                v-model="settings[kind.key].label.referenceStyle"
+                :disabled="!settings[kind.key].enabled"
               >
                 <option v-for="style in numberStyles" :value="style">
                   {{ styleNames[style] }}
@@ -272,8 +279,8 @@ async function save() {
               </select></label
             >
             <p class="field-hint">
-              {caption}은 원래 그림 설명입니다. 번호 이름과 구분 기호를 자유롭게
-              입력하세요.
+              {caption}은 원래 {{ kind.caption }}입니다. 번호 이름과 구분 기호를
+              자유롭게 입력하세요.
             </p>
           </div>
         </section>
