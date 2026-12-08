@@ -187,7 +187,7 @@ describe("render and archive boundaries", () => {
       renderPolicy([
         {
           path: "rules.qmd",
-          source: "---\nsplit-level: 2\nformat: typst\n---\n\n[EV] Body",
+          source: "---\nsplit-level: 2\nyear: 2027\nformat: typst\n---\n\n[EV] Body",
         },
         {
           path: "_quarto.yml",
@@ -196,7 +196,7 @@ describe("render and archive boundaries", () => {
         {
           path: "_qollab-web.yml",
           source:
-            'version: 1\nchips: {EV: {color: "#1E40AF", background: "#DBEAFE", border: "#93C5FD"}}',
+            'version: 1\nchips: {EV: {color: "#1E40AF", background: "#DBEAFE"}}',
         },
         { path: "source-map.yml", source: "clauses: []\n" },
       ]),
@@ -205,6 +205,19 @@ describe("render and archive boundaries", () => {
       renderPolicy([{ path: "other.yml", source: "pre-render: evil.sh" }]),
     ).toThrow();
   });
+  it.each([[2027], { command: "evil" }, null])(
+    "rejects a year that is not text or a number: %s",
+    (value) => {
+      expect(() =>
+        renderPolicy([
+          {
+            path: "rules.qmd",
+            source: `---\nyear: ${JSON.stringify(value)}\n---\n`,
+          },
+        ]),
+      ).toThrow();
+    },
+  );
   it.each([0, 7, 1.5, "two", { command: "evil" }])(
     "rejects invalid web pagination %s",
     (value) => {

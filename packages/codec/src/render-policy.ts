@@ -5,6 +5,8 @@ export class PolicyError extends Error {
 }
 const allowed = new Set([
   "title",
+  // Follows the title in the PDF and on the website.
+  "year",
   "subtitle",
   "author",
   "date",
@@ -95,6 +97,8 @@ function check(value: unknown, key = "") {
     (!Number.isInteger(value) || Number(value) < 1 || Number(value) > 6)
   )
     throw new PolicyError("split-level must be an integer from 1 to 6");
+  if (key === "year" && !["string", "number"].includes(typeof value))
+    throw new PolicyError("year must be text or a number");
   if (value && typeof value === "object") {
     if (Array.isArray(value)) {
       for (const v of value) {
