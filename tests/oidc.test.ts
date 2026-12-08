@@ -172,8 +172,8 @@ it("completes a signed OIDC code+PKCE flow and rejects nonce, audience, signatur
     await pool.query("DELETE FROM members WHERE project_id=$1", [project]);
     expect((await flow("valid")).result.json().code).toBe("ACCOUNT_APPROVAL");
     config.approved = ["oidc@example.com"];
-    expect((await flow("valid", "/apply/")).result.headers.location).toBe(
-      "/apply/",
+    expect((await flow("valid", "/projects/")).result.headers.location).toBe(
+      "/projects/",
     );
   } finally {
     config.admission = admission;

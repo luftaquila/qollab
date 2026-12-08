@@ -11,7 +11,7 @@ export function returnDestination(value: unknown): string {
   const url = new URL(value, "https://qollab.invalid");
   if (
     url.origin !== "https://qollab.invalid" ||
-    !/^\/(?:$|(?:projects|docs|apply)(?:\/|$))/.test(url.pathname)
+    !/^\/(?:$|(?:projects|docs)(?:\/|$))/.test(url.pathname)
   )
     return "/";
   return url.pathname + url.search + url.hash;

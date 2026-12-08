@@ -1,10 +1,9 @@
 import { expect, it } from "vitest";
 import { returnDestination } from "../packages/shared/src/navigation";
-it("preserves local documents, invitations and tool routes without open redirects", () => {
+it("preserves local documents and invitations without open redirects", () => {
   for (const path of [
     "/docs/chapter.html#rule",
     "/?invite=abc",
-    "/apply/?project=abc",
     "/projects/abc/files/def",
   ])
     expect(returnDestination(path)).toBe(path);

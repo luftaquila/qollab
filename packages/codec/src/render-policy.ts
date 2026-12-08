@@ -159,7 +159,7 @@ export function renderPolicy(
 ) {
   for (const f of files) {
     if (/\.(ya?ml)$/i.test(f.path)) {
-      // These sidecars are data for the web/apply applications. The isolated
+      // These sidecars are data for the web application. The isolated
       // PDF renderer only reads _quarto.yml as configuration, never these files.
       if (["_qollab-web.yml", "source-map.yml"].includes(f.path)) continue;
       if (f.path !== "_quarto.yml")

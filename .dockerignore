@@ -7,5 +7,4 @@ tmp
 test-results
 playwright-report
 apps/web/dist
-apps/apply/dist
 dist

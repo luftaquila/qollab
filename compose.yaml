@@ -30,7 +30,6 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       ANONYMOUS_ACCESS: ${ANONYMOUS_ACCESS:-false}
-      APPLY_INTERNAL_ORIGIN: ${APPLY_INTERNAL_ORIGIN:-}
       RENDERER_TOKEN: ${RENDERER_TOKEN:?Set RENDERER_TOKEN}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN}
       BUILD_DEBOUNCE_MS: ${BUILD_DEBOUNCE_MS:-1000}
@@ -41,19 +40,6 @@ services:
     depends_on:
       database:
         condition: service_healthy
-    restart: unless-stopped
-  apply:
-    profiles: [apply]
-    image: ${APP_IMAGE:-ghcr.io/luftaquila/qollab:0.3.0}
-    command: [node, dist/apply/server/main.js]
-    environment:
-      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
-      QOLLAB_INTERNAL_ORIGIN: http://app:3000
-      APPLY_HOST: 0.0.0.0
-      APPLY_DATABASE: /data/state.sqlite
-    volumes:
-      - apply-data:/data
-    depends_on: [app]
     restart: unless-stopped
   renderer:
     image: ${RENDER_IMAGE:-ghcr.io/luftaquila/qollab-renderer:0.1.8}
@@ -72,4 +58,3 @@ services:
 volumes:
   database:
   projects:
-  apply-data:
