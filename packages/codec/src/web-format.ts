@@ -60,46 +60,31 @@ const property = z.enum([
   "border-right",
   "border-radius",
 ]);
-const chipPalette = z
-  .object({
-    color: z.string().regex(/^#[\da-f]{6}$/i),
-    background: z.string().regex(/^#[\da-f]{6}$/i),
-    border: z.string().regex(/^#[\da-f]{6}$/i),
-  })
-  .strict();
+const colour = z.string().regex(/^#[\da-f]{6}$/i);
+const palette = z.object({ color: colour, background: colour }).strict();
+const chip = palette.extend({ dark: palette.optional() }).strict();
 export const webFormatSchema = z
   .object({
     version: z.literal(1),
+    /** The top bar's short name, followed by the document's year. */
+    shortTitle: z.string().min(1).max(40).optional(),
+    /** `numbers`: pages and headings are addressed by their numbers (T 3.2.1 → t-3-2-1). */
+    addresses: z.enum(["labels", "numbers"]).default("labels"),
+    /** Address names for words of a number that are not ASCII (부록 → appendix). */
+    slugs: z
+      .record(z.string().min(1), z.string().regex(/^[A-Za-z0-9-]+$/))
+      .default({}),
     variables: z
       .record(name, value)
       .default({})
       .refine((v) => Object.keys(v).length <= 64),
+    /** Colours of the [label] chips of that name, for the web and the PDF. */
     chips: z
-      .record(
-        z.string().regex(/^[\p{L}\p{N} _-]{1,40}$/u),
-        chipPalette.extend({
-          dark: chipPalette.optional(),
-          textOffsetX: z.number().min(-4).max(4).default(0),
-          textOffsetY: z.number().min(-4).max(4).default(0),
-        }),
-      )
+      .record(z.string().regex(/^[^\]\n]{1,40}$/u), chip)
       .default({})
       .refine((v) => Object.keys(v).length <= 64),
-    chipStyle: z
-      .object({
-        fontWeight: z.union([z.literal(500), z.literal(700)]).default(700),
-        lineHeight: z.number().min(1).max(2).default(1.2),
-        paddingX: z.number().min(0).max(20).default(5),
-        paddingY: z.number().min(0).max(10).default(1),
-        radius: z.number().min(0).max(20).default(4),
-        borderWidth: z.number().min(0).max(4).default(1),
-        offsetY: z.number().min(-8).max(8).default(-1.5),
-        // Fraction of the surrounding text size above its baseline where the
-        // chip's middle goes, e.g. the centre of the text's Hangul.
-        centerY: z.number().min(0).max(1).optional(),
-      })
-      .strict()
-      .prefault({}),
+    /** With it, every other [label] is a chip in these colours too. */
+    defaultChip: chip.optional(),
     functions: z
       .record(
         name,

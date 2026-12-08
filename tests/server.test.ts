@@ -146,7 +146,7 @@ it("guards every hosted document resource, old asset and alias with current proj
   ]);
   const root = resolve(
     config.data,
-    "websites-v6",
+    "websites-v7",
     p.id,
     String(p.revision),
     "hosted/.vitepress/dist",
@@ -225,7 +225,7 @@ it("guards every hosted document resource, old asset and alias with current proj
   } finally {
     config.docsProject = previousDefault;
     await pool.query("DELETE FROM websites WHERE project_id=$1", [p.id]);
-    await rm(resolve(config.data, "websites-v6", p.id), {
+    await rm(resolve(config.data, "websites-v7", p.id), {
       recursive: true,
       force: true,
     });
@@ -244,7 +244,7 @@ it("serves a public website without a session until the owner makes it private",
   ]);
   const root = resolve(
     config.data,
-    "websites-v6",
+    "websites-v7",
     p.id,
     String(p.revision),
     "hosted/.vitepress/dist",
@@ -338,7 +338,7 @@ it("serves a public website without a session until the owner makes it private",
   } finally {
     off();
     await pool.query("DELETE FROM websites WHERE project_id=$1", [p.id]);
-    await rm(resolve(config.data, "websites-v6", p.id), {
+    await rm(resolve(config.data, "websites-v7", p.id), {
       recursive: true,
       force: true,
     });

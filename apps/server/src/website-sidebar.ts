@@ -1,26 +1,35 @@
 import { parse } from "yaml";
-/** Pandoc's `split-level`, from the document's front matter or else _quarto.yml. */
-export function splitLevel(source: string, projectConfig?: string) {
+/** A setting of the document's front matter or else _quarto.yml, top level or `format: typst:`. */
+export function documentSetting(
+  source: string,
+  projectConfig: string | undefined,
+  key: string,
+): unknown {
   const front = /^---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/.exec(
     source,
   );
   for (const yaml of [front?.[1], projectConfig]) {
     if (!yaml) continue;
-    let value: unknown;
+    let data: any;
     try {
-      value = parse(yaml, { maxAliasCount: 0 })?.["split-level"];
+      data = parse(yaml, { maxAliasCount: 0 });
     } catch {
-      // The editor reports invalid YAML; the site keeps its default pages.
+      // The editor reports invalid YAML; the site keeps its defaults.
       continue;
     }
-    if (value !== undefined)
-      return Number.isInteger(value) &&
-        (value as number) >= 1 &&
-        (value as number) <= 6
-        ? (value as number)
-        : undefined;
+    const value = data?.[key] ?? data?.format?.typst?.[key];
+    if (value !== undefined) return value;
   }
   return undefined;
+}
+/** Pandoc's `split-level`, from the document's front matter or else _quarto.yml. */
+export function splitLevel(source: string, projectConfig?: string) {
+  const value = documentSetting(source, projectConfig, "split-level");
+  return Number.isInteger(value) &&
+    (value as number) >= 1 &&
+    (value as number) <= 6
+    ? (value as number)
+    : undefined;
 }
 export type SidebarItem = {
   text: string;

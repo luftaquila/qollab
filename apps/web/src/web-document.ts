@@ -4,9 +4,10 @@ import { typstHtml } from "./web-typst";
 import { readWebFormat } from "../../../packages/codec/src/web-format";
 import {
   chipColors,
-  chipLabelStyle,
-  chipStyle,
+  chipOf,
+  chipRenderer,
 } from "../../../packages/codec/src/document-chips";
+import type { FontInk } from "../../../packages/codec/src/font-ink";
 import type Token from "markdown-it/lib/token.mjs";
 import {
   documentBody,
@@ -30,6 +31,10 @@ export interface WebDocumentOptions {
    * higher ones group them. Unset or above the document, the top heading level.
    */
   splitLevel?: number;
+  /** The id of a numbered heading, from its number ("T 3.2.1" → "t-3-2-1"); else its label. */
+  numberId?: (number: string) => string;
+  /** Pretendard Medium's outlines, which centre each chip's label in its box. */
+  chipInk?: FontInk;
 }
 export interface DocumentHeading {
   id: string;
@@ -45,6 +50,10 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
   const web = readWebFormat(options.webFormat);
   if (web.warning) warnings.add(web.warning);
   const used = new Set<string>();
+  const ids = new Map<string, string>();
+  const target = (label: string) => ids.get(label) ?? label;
+  const chip = chipRenderer(web.format, options.chipInk);
+  let math = false;
   const tokenHeadings = new WeakMap<object, DocumentHeading[]>();
   const references: Record<string, string> = Object.create(null);
   const rawCache = new WeakMap<object, string>();
@@ -88,12 +97,10 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
   const escape = md.utils.escapeHtml;
   const reference = (id: string) => references[id] || id;
   const originalFence = md.renderer.rules.fence!;
-  // Run after Markdown's link parser: links, images, escaped text and code keep
-  // their original meaning. Only a configured literal [label] becomes a chip.
+  // After the link rule, so links, images, escapes and code keep their meaning.
   md.inline.ruler.after("link", "document_chip", (state, silent) => {
-    const match = /^\[([^\]\n]{1,40})\]/.exec(state.src.slice(state.pos));
-    if (!match || !Object.hasOwn(web.format?.chips || {}, match[1]))
-      return false;
+    const match = /^\[([^\]\n]+)\]/.exec(state.src.slice(state.pos));
+    if (!match || !chipOf(web.format, match[1])) return false;
     if (!silent) {
       const token = state.push("document_chip", "span", 0);
       token.content = match[1];
@@ -101,12 +108,8 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
     state.pos += match[0].length;
     return true;
   });
-  md.renderer.rules.document_chip = (tokens, i) => {
-    const label = tokens[i].content;
-    const chip = web.format!.chips[label];
-    const style = web.format!.chipStyle;
-    return `<span data-document-chip="${escape(label)}" style="${escape(chipStyle(chip, style))}"><span style="${escape(chipLabelStyle(chip, style))}">${escape(label)}</span></span>`;
-  };
+  md.renderer.rules.document_chip = (tokens, i) =>
+    chip(tokens[i].content, escape);
   // A quote whose last paragraph ends with a chip takes that chip's colours
   // (chipThemeCss draws it as a tinted panel).
   md.core.ruler.push("document_chip_quote", (state) => {
@@ -128,7 +131,7 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
       state.tokens[start].attrSet("data-chip-quote", last.content);
       state.tokens[start].attrSet(
         "style",
-        chipColors(web.format!.chips[last.content]),
+        chipColors(chipOf(web.format, last.content)!),
       );
     });
   });
@@ -168,16 +171,20 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
     if (token.meta === "label") return `<span id="${id}"></span>`;
     if (token.meta === "textquoteright") return "’";
     if (["clearpage", "newpage"].includes(token.meta)) return "";
-    return `<a href="#${id}">${escape(reference(token.content))}</a>`;
+    return `<a href="#${escape(target(token.content))}">${escape(reference(token.content))}</a>`;
   };
   const resolve = (href: string, image = false): string => {
-    if (href.startsWith("#")) return href;
+    if (href.startsWith("#")) return "#" + target(href.slice(1));
     if (/^[a-z][a-z\d+.-]*:|^\/\//i.test(href))
       return !image && /^(https?:|mailto:)/i.test(href) ? href : "";
     try {
       const url = new URL(href, "https://project.invalid/" + options.path);
       const path = decodeURIComponent(url.pathname.slice(1));
-      if (options.resource) return options.resource(path, image, url.hash);
+      const hash =
+        url.hash && path === options.path
+          ? "#" + target(decodeURIComponent(url.hash.slice(1)))
+          : url.hash;
+      if (options.resource) return options.resource(path, image, hash);
       return image
         ? `/api/projects/${encodeURIComponent(options.project)}/resource?path=${encodeURIComponent(path)}`
         : `/docs/?project=${encodeURIComponent(options.project)}&path=${encodeURIComponent(path)}${url.hash}`;
@@ -225,13 +232,15 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
     state.pos = end + 1;
     return true;
   });
-  md.renderer.rules.qollab_math = (tokens, i) =>
-    katex.renderToString(tokens[i].content, {
+  md.renderer.rules.qollab_math = (tokens, i) => {
+    math = true;
+    return katex.renderToString(tokens[i].content, {
       trust: false,
       throwOnError: false,
       strict: "ignore",
       maxExpand: 1000,
     });
+  };
   md.block.ruler.before(
     "fence",
     "qollab_math_block",
@@ -266,14 +275,16 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
       return true;
     },
   );
-  md.renderer.rules.qollab_math_block = (tokens, i) =>
-    katex.renderToString(tokens[i].content, {
+  md.renderer.rules.qollab_math_block = (tokens, i) => {
+    math = true;
+    return katex.renderToString(tokens[i].content, {
       displayMode: true,
       trust: false,
       throwOnError: false,
       strict: "ignore",
       maxExpand: 1000,
     });
+  };
   const body = documentBody(source);
   if (/(^|\n):::|\\(?:begin|textcolor|ul)\b/.test(body))
     warnings.add("webUnsupported");
@@ -294,11 +305,16 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
           .toLowerCase()
           .replace(/[^\p{L}\p{N}]+/gu, "-")
           .replace(/^-|-$/g, "") || "section";
-      const base = label || slug;
+      const numbering = token.meta.numbering;
+      const base =
+        (numbering?.label && options.numberId?.(numbering.reference)) ||
+        label ||
+        slug;
       let id = base,
         suffix = 1;
       while (used.has(id)) id = base + "-" + ++suffix;
       used.add(id);
+      if (label) ids.set(label, id);
       token.attrSet("id", id);
       inline.content = text;
       inline.children = md.parseInline(text, {})[0].children;
@@ -409,5 +425,6 @@ export function renderDocument(source: string, options: WebDocumentOptions) {
       {},
     ),
     warnings: [...warnings],
+    math,
   };
 }

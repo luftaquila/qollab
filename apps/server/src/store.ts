@@ -1,4 +1,11 @@
 import { numberDocument } from "../../../packages/codec/src/document-numbering.js";
+import { pdfChips } from "../../../packages/codec/src/document-chips.js";
+import { readFontInk, type FontInk } from "../../../packages/codec/src/font-ink.js";
+import {
+  readWebFormat,
+  webFormatSource,
+} from "../../../packages/codec/src/web-format.js";
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, rename, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -135,10 +142,13 @@ export async function queueBuild(
       p.data.epoch,
       p.data.target,
       {
-        documentFormat: numberDocument(
-          p.data.files.find((f) => f.path === p.data.target)?.source || "",
-          p.data.numbering,
-        ),
+        documentFormat: {
+          ...numberDocument(
+            p.data.files.find((f) => f.path === p.data.target)?.source || "",
+            p.data.numbering,
+          ),
+          chips: buildChips(p.data),
+        },
         files: p.data.files.map((f) => ({
           path: f.path,
           source: f.source,
@@ -154,6 +164,21 @@ export async function queueBuild(
       first,
       config.maxWait,
     ],
+  );
+}
+let chipInk: FontInk | undefined;
+/** The PDF's chips, with the ink of the chip face that the browser PDF measures too. */
+function buildChips(data: ProjectData) {
+  const format = readWebFormat(webFormatSource(data.files)).format;
+  if (!format || (!Object.keys(format.chips).length && !format.defaultChip))
+    return {};
+  chipInk ??= readFontInk(
+    readFileSync(path.resolve("apps/web/dist/pdf-assets/Pretendard-Medium.ttf")),
+  );
+  return pdfChips(
+    data.files.find((f) => f.path === data.target)?.source || "",
+    format,
+    chipInk,
   );
 }
 export async function audit(

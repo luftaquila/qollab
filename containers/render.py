@@ -66,7 +66,7 @@ LABELS={
           'abstract-title':'Abstract','note':'Note','tip':'Tip','warning':'Warning','important':'Important','caution':'Caution'},
 }
 # Settings the template and filters use. Others are reported in the log.
-USED={'title','subtitle','author','date','date-format','abstract','abstract-title','lang','region','toc','toc-depth','toc-title',
+USED={'title','year','subtitle','author','date','date-format','abstract','abstract-title','lang','region','toc','toc-depth','toc-title',
       'number-sections','section-numbering','papersize','margin','page-numbering','columns','fontsize','linestretch',
       'indent','linkcolor','mainfont','sansfont','monofont','mathfont','CJKmainfont','CJKsansfont','CJKmonofont',
       'bibliography','csl','header-includes','template-partials','crossref','fig-cap-location','tbl-cap-location'}
@@ -108,7 +108,9 @@ def settings(target):
 def metadata(options):
     """Every variable the template and filters use, with qollab's defaults."""
     for k in sorted(set(options)-USED):warnings.append(f'Setting {k} is not used by the renderer')
-    data={k:v for k,v in options.items() if k in USED and k not in ('header-includes','template-partials','date-format')}
+    data={k:v for k,v in options.items() if k in USED and k not in ('header-includes','template-partials','date-format','year')}
+    # The year follows the title wherever the template shows it.
+    if data.get('title') is not None and options.get('year') is not None:data['title']=f"{data['title']} {options['year']}"
     lang=str(data.get('lang') or 'en');korean=lang.lower().startswith('ko')
     names=LABELS['ko' if korean else 'en']
     date=data.get('date')
@@ -158,7 +160,9 @@ def convert(target,deadline,log,document_format=None):
     the metrics and the Typst source."""
     options,body=settings(target)
     work=ROOT/'.qollab';shutil.copytree(TYPST,work,dirs_exist_ok=True)
-    (work/'document-numbering.json').write_text(json.dumps(document_format or {},ensure_ascii=False))
+    document_format=dict(document_format or {});chips=document_format.pop('chips',None) or {}
+    (work/'document-numbering.json').write_text(json.dumps(document_format,ensure_ascii=False))
+    (work/'chips.json').write_text(json.dumps(chips,ensure_ascii=False))
     template=work/'template'
     template.mkdir(exist_ok=True)
     for name in ('template.typ',*PARTIALS):shutil.copyfile(TYPST/name,template/name)

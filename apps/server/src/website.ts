@@ -9,11 +9,12 @@ import {
   rm,
 } from "node:fs/promises";
 import { createReadStream, existsSync } from "node:fs";
-import { resolve, dirname, extname, relative } from "node:path";
+import { resolve, dirname, extname, relative, join } from "node:path";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { zipSync } from "fflate";
+import { parse } from "yaml";
 import { z } from "zod";
 import { config } from "./config.js";
 import { Fault, pool, transaction } from "./db.js";
@@ -28,12 +29,14 @@ import {
 } from "../../../packages/codec/src/web-format.js";
 import {
   chipFontCss,
-  chipFontFiles,
   chipThemeCss,
 } from "../../../packages/codec/src/document-chips.js";
+import { readFontInk } from "../../../packages/codec/src/font-ink.js";
+import { writeWebFonts } from "./website-fonts.js";
 import { WebsiteRefresh } from "./website-refresh.js";
 import { popoverCss, popoverScript } from "./website-popover.js";
 import {
+  documentSetting,
   splitLevel,
   sidebarItems,
   type SidebarItem,
@@ -43,6 +46,7 @@ const hash = (s: string) =>
   createHash("sha256").update(s).digest("hex").slice(0, 16);
 // Invalidate generated themes while retaining old chunks for already-open tabs.
 const siteGenerations = [
+  "websites-v7",
   "websites-v6",
   "websites-v5",
   "websites-v4",
@@ -65,7 +69,9 @@ const escape = (s: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const siteCss = `.document-content li[data-marker]{position:relative;list-style:none}.document-content li[data-marker]::before{content:attr(data-marker);position:absolute;right:calc(100% + .5em);white-space:nowrap}.document-content .document-table{overflow:auto}.document-content .document-table table{width:100%;display:table}.document-content figure{margin:24px 0;text-align:center}.document-content figure img{max-width:100%;height:auto;margin:auto}.document-content figcaption{font-size:.9em;margin-top:8px}.document-content .katex-display{overflow:auto}.VPLocalSearchBox .toggle-layout-button{display:none}`;
+const fontAssets = resolve("apps/web/dist/pdf-assets");
+// KaTeX sets equation Hangul in a serif at 1.21em; .hangul_fallback restores the text face.
+const siteCss = `.document-content li[data-marker]{position:relative;list-style:none}.document-content li[data-marker]::before{content:attr(data-marker);position:absolute;right:calc(100% + .5em);white-space:nowrap}.document-content .document-table{overflow:auto}.document-content .document-table table{width:100%;display:table}.document-content figure{margin:24px 0;text-align:center}.document-content figure img{max-width:100%;height:auto;margin:auto}.document-content figcaption{font-size:.9em;margin-top:8px}.document-content .katex-display{overflow:auto}.document-content .katex .hangul_fallback{font-family:var(--vp-font-family-base);font-size:calc(1em / 1.21)}.VPLocalSearchBox .toggle-layout-button{display:none}`;
 /** Each build has only this project's content, local search index, theme and assets. */
 export async function buildWebsite(project: Project, portable = false) {
   const root = siteRoot(project.id, project.revision, portable),
@@ -77,27 +83,64 @@ export async function buildWebsite(project: Project, portable = false) {
   )
     return dist;
   const base = portable ? "/" : websiteBase(project.id);
-  const hasChips =
-    Object.keys(
-      readWebFormat(webFormatSource(project.data.files)).format?.chips || {},
-    ).length > 0;
-  await mkdir(resolve(root, ".vitepress/theme"), { recursive: true });
+  const web = readWebFormat(webFormatSource(project.data.files)).format;
+  const projectConfig = project.data.files.find(
+    (f) => f.path === "_quarto.yml",
+  )?.source;
+  await mkdir(resolve(root, ".vitepress/theme/fonts"), { recursive: true });
   await mkdir(resolve(root, "public/media"), { recursive: true });
-  if (hasChips)
-    for (const name of [...chipFontFiles, "Pretendard-LICENSE.txt"])
-      await writeFile(
-        resolve(root, "public/media", name),
-        await readFile(resolve("apps/web/dist/pdf-assets", name)),
-      );
+  await writeFile(
+    resolve(root, "public/media/Pretendard-LICENSE.txt"),
+    await readFile(resolve(fontAssets, "Pretendard-LICENSE.txt")),
+  );
   if (!existsSync(resolve(root, "node_modules")))
     await symlink(resolve("node_modules"), resolve(root, "node_modules"));
   const docs = project.data.files.filter((f) => f.kind === "document");
+  const target =
+    docs.find((f) => f.path === project.data.target) || docs[0];
+  const front = (() => {
+    const yaml = /^---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/.exec(
+      target?.source || "",
+    )?.[1];
+    try {
+      return (yaml && parse(yaml, { maxAliasCount: 0 })) || {};
+    } catch {
+      return {};
+    }
+  })();
+  const withYear = (name: string) =>
+    front.year == null ? name : `${name} ${front.year}`;
+  const title =
+    typeof front.title === "string" && front.title.trim()
+      ? withYear(front.title.trim())
+      : project.name;
   const media = new Map<string, string>();
   for (const file of project.data.files.filter((f) => f.kind === "image")) {
     const name = hash(file.path) + extname(file.path).toLowerCase();
     media.set(file.path, `/media/${name}`);
     await writeFile(resolve(root, "public/media", name), await content(file));
   }
+  // Numbers become addresses through the project's slugs for words that are not ASCII.
+  const numberId =
+    web?.addresses === "numbers"
+      ? (number: string) => {
+          const words = number.split(/\s+/).map((w) => web.slugs[w] ?? w);
+          if (/[^\x00-\x7f]/.test(words.join(""))) return "";
+          return words
+            .join("-")
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "");
+        }
+      : undefined;
+  // A single document's pages sit at the site's root when they are addressed by number.
+  const folder = (file: { id: string }) =>
+    numberId && docs.length === 1 ? "" : `${file.id}/`;
+  const pageName = (page: { id: string }) =>
+    numberId && !["index", "404"].includes(page.id) ? page.id : hash(page.id);
+  const chipInk = readFontInk(
+    await readFile(resolve(fontAssets, "Pretendard-Medium.ttf")),
+  );
   const rendered = docs.map((file) => ({
     file,
     doc: renderDocument(file.source || "", {
@@ -105,15 +148,14 @@ export async function buildWebsite(project: Project, portable = false) {
       path: file.path,
       numbering: project.data.numbering,
       webFormat: webFormatSource(project.data.files),
-      splitLevel: splitLevel(
-        file.source || "",
-        project.data.files.find((f) => f.path === "_quarto.yml")?.source,
-      ),
+      numberId,
+      chipInk,
+      splitLevel: splitLevel(file.source || "", projectConfig),
       resource: (path, image, anchor) =>
         image
           ? media.get(path) || ""
           : docs.find((f) => f.path === path)
-            ? `${base}${docs.find((f) => f.path === path)!.id}/${anchor}`
+            ? `${base}${folder(docs.find((f) => f.path === path)!)}${anchor}`
             : "",
     }),
   }));
@@ -123,7 +165,7 @@ export async function buildWebsite(project: Project, portable = false) {
       for (const m of page.html.matchAll(/\bid="([^"]+)"/g))
         links.set(
           file.path + "#" + m[1],
-          `${base}${file.id}/${hash(page.id)}.html#${m[1]}`,
+          `${base}${folder(file)}${pageName(page)}.html#${m[1]}`,
         );
   const html = (value: string, path: string) =>
     value
@@ -151,33 +193,37 @@ export async function buildWebsite(project: Project, portable = false) {
     );
   };
   const sidebar: SidebarItem[] = [];
-  const target =
-    rendered.find((d) => d.file.path === project.data.target) || rendered[0];
-  const titleHtml = `<h1 id="document-title">${escape(project.name)}</h1>`;
+  const main = rendered.find((d) => d.file === target) || rendered[0];
   await writePage(
     "index.md",
-    project.name,
-    titleHtml + (target?.doc.introduction || ""),
-    target?.file.path || "",
+    title,
+    `<h1 id="document-title">${escape(title)}</h1>` +
+      (main && folder(main.file) === ""
+        ? main.doc.pages.length
+          ? main.doc.introduction
+          : main.doc.html
+        : main?.doc.introduction || ""),
+    main?.file.path || "",
   );
   for (const { file, doc } of rendered) {
-    await writePage(
-      `${file.id}/index.md`,
-      file.path,
-      `<h1 id="document-title">${escape(file.path)}</h1>` +
-        (doc.pages.length ? doc.introduction : doc.html),
-      file.path,
-    );
+    if (folder(file))
+      await writePage(
+        `${folder(file)}index.md`,
+        file.path,
+        `<h1 id="document-title">${escape(file.path)}</h1>` +
+          (doc.pages.length ? doc.introduction : doc.html),
+        file.path,
+      );
     for (const page of doc.pages)
       await writePage(
-        `${file.id}/${hash(page.id)}.md`,
+        `${folder(file)}${pageName(page)}.md`,
         page.title,
         page.html,
         file.path,
       );
     const items = sidebarItems(
       doc.pages,
-      (page) => `/${file.id}/${hash(page.id)}`,
+      (page) => `/${folder(file)}${pageName(page)}`,
     );
     if (rendered.length === 1) sidebar.push(...items);
     else sidebar.push({ text: file.path, link: `/${file.id}/`, items });
@@ -186,19 +232,12 @@ export async function buildWebsite(project: Project, portable = false) {
     resolve(root, "public/site-version.json"),
     JSON.stringify({ revision: project.revision }),
   );
-  await writeFile(
-    resolve(root, ".vitepress/theme/style.css"),
-    siteCss +
-      (hasChips ? chipFontCss(base + "media/") + chipThemeCss : "") +
-      popoverCss(base),
-  );
   // No session, collaboration, editor or project-list dependency in the site.
   await writeFile(
     resolve(root, ".vitepress/theme/index.js"),
-    `import DefaultTheme from 'vitepress/theme';
+    `import DefaultTheme from 'vitepress/theme-without-fonts';
 import './style.css';
-import 'katex/dist/katex.min.css';
-${popoverScript}
+${rendered.some((d) => d.doc.math) ? "import 'katex/dist/katex.min.css';\n" : ""}${popoverScript}
 export default {extends:DefaultTheme,enhanceApp(){
   if(typeof window === 'undefined')return;
   // detailedView only sets the first default; a reader's earlier choice is stored, so restore it.
@@ -234,13 +273,14 @@ export default {extends:DefaultTheme,enhanceApp(){
   );
   const configuration = {
     vite: { build: { assetsInlineLimit: 0 } },
-    title: project.name,
+    title,
     description: "",
     base,
     lang: "ko-KR",
     cleanUrls: false,
     ignoreDeadLinks: true,
     themeConfig: {
+      siteTitle: web?.shortTitle && escape(withYear(web.shortTitle)),
       nav: [],
       sidebar,
       search: {
@@ -271,6 +311,48 @@ export default {extends:DefaultTheme,enhanceApp(){
   await writeFile(
     resolve(root, ".vitepress/config.mjs"),
     `import {createHash} from 'node:crypto';\nimport {mkdir,writeFile} from 'node:fs/promises';\nimport {resolve} from 'node:path';\nexport default {...${JSON.stringify(configuration)},outDir:${JSON.stringify(dist)},async transformHtml(html){for(const m of [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/g)]){if(/\\bsrc=/.test(m[1])||!m[2].trim())continue;const n='inline-'+createHash('sha256').update(m[2]).digest('hex').slice(0,16)+'.js';await mkdir(resolve(${JSON.stringify(dist)},'assets'),{recursive:true});await writeFile(resolve(${JSON.stringify(dist)},'assets',n),m[2]);html=html.replace(m[0],'<script'+m[1]+' src="'+${JSON.stringify(base)}+'assets/'+n+'"></script>')}return html}};\n`,
+  );
+  const siteText = async (dir: string): Promise<string> =>
+    (
+      await Promise.all(
+        (await readdir(dir, { withFileTypes: true })).map((e) =>
+          e.isDirectory()
+            ? ["public", "node_modules", "dist", "cache", "fonts"].includes(e.name)
+              ? ""
+              : siteText(join(dir, e.name))
+            : /\.(md|mjs|js)$/.test(e.name)
+              ? readFile(join(dir, e.name), "utf8")
+              : "",
+        ),
+      )
+    ).join("");
+  // In the theme, not public/, so Vite gives the fonts content-hashed names.
+  const fonts = await writeWebFonts(
+    await siteText(root),
+    fontAssets,
+    resolve(root, ".vitepress/theme/fonts"),
+  );
+  const medium = fonts.find((f) => f.weight === 500)!.file;
+  const tableCaption =
+    documentSetting(main?.file.source || "", projectConfig, "tbl-cap-location") ===
+    "bottom"
+      ? ".document-content table caption{caption-side:bottom;font-size:.9em;margin-top:8px}"
+      : "";
+  const hasChips =
+    !!web && (Object.keys(web.chips).length > 0 || !!web.defaultChip);
+  await writeFile(
+    resolve(root, ".vitepress/theme/style.css"),
+    fonts
+      .map(
+        ({ file, weight }) =>
+          `@font-face{font-family:"Pretendard";src:url("./fonts/${file}") format("woff2");font-style:normal;font-weight:${weight};font-display:swap}`,
+      )
+      .join("") +
+      `:root{--vp-font-family-base:"Pretendard",ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji"}` +
+      siteCss +
+      tableCaption +
+      (hasChips ? chipFontCss(`./fonts/${medium}`) + chipThemeCss : "") +
+      popoverCss(base),
   );
   // VitePress runs in a child so its build environment and caches cannot affect the editor server.
   try {

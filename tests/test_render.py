@@ -101,6 +101,12 @@ class Settings(unittest.TestCase):
         self.assertEqual(render.metadata({'date': '2026-01-05', 'date-format': 'medium'})['date'], 'Jan 5, 2026')
         self.assertEqual(render.metadata({'date': '2026년 봄'})['date'], '2026년 봄')
 
+    def test_year_follows_the_title(self):
+        data = render.metadata({'title': '규정', 'year': 2027})
+        self.assertEqual(data['title'], '규정 2027')
+        self.assertNotIn('year', data)
+        self.assertNotIn('title', render.metadata({'year': 2027}))
+
     def test_scan_finds_what_the_filters_look_for(self):
         def scan(text):
             return {k for k, pattern in render.SCAN.items() if render.re.search(pattern, text)}

@@ -10,6 +10,7 @@ import initTypst, {
 import { preparePdf, resolvePath } from "./pdf-source";
 import type { Numbering } from "../../../packages/codec/src/numbering";
 import { verifyPdfAssets } from "./pdf-cache";
+import { readFontInk } from "../../../packages/codec/src/font-ink";
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const initPandoc = createPandocInstance as (bytes: ArrayBuffer) => Promise<{
   convert: (
@@ -33,7 +34,14 @@ scope.onmessage = async (
     for (const [path, source] of Object.entries(overrides))
       files[path] = new TextEncoder().encode(source);
     const cacheable = await verifyPdfAssets(files, assets);
-    const prepared = preparePdf(files, target, numbering);
+    const medium = await fetch("/pdf-assets/Pretendard-Medium.ttf");
+    if (!medium.ok) throw new Error("Missing font: Pretendard-Medium.ttf");
+    const prepared = preparePdf(
+      files,
+      target,
+      numbering,
+      readFontInk(new Uint8Array(await medium.arrayBuffer())),
+    );
     const [pandoc, compilerBytes, fonts] = await Promise.all([
       fetch("/pdf-assets/pandoc.wasm")
         .then((r) => {

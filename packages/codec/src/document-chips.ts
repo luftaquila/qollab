@@ -1,45 +1,60 @@
+import type { FontInk } from "./font-ink";
 import type { WebFormat } from "./web-format";
 
+export type Chip = WebFormat["chips"][string];
+
+/** The chip of that label, if the label is a chip. */
+export const chipOf = (format: WebFormat | undefined, label: string): Chip | undefined =>
+  format && (Object.hasOwn(format.chips, label) ? format.chips[label] : format.defaultChip);
+
 /** A chip's light and dark palettes as custom properties. */
-export function chipColors(chip: WebFormat["chips"][string]) {
+export function chipColors(chip: Chip) {
   const dark = chip.dark || chip;
-  return `--chip-light-ink:${chip.color};--chip-light-fill:${chip.background};--chip-light-edge:${chip.border};--chip-dark-ink:${dark.color};--chip-dark-fill:${dark.background};--chip-dark-edge:${dark.border}`;
+  return `--chip-light-ink:${chip.color};--chip-light-fill:${chip.background};--chip-dark-ink:${dark.color};--chip-dark-fill:${dark.background}`;
 }
 
-/**
- * The chip box: fixed physical dimensions, with optional theme-specific color
- * palettes. The box keeps the surrounding text's font, so `em` and `ex` here
- * are the text's: `vertical-align: middle` puts the box's middle half an x-height
- * above the baseline, and `centerY` moves it to that fraction of the text size
- * above the baseline instead, which holds for body text and headings alike.
- */
-export function chipStyle(
-  chip: WebFormat["chips"][string],
-  style: WebFormat["chipStyle"],
-) {
-  const shift =
-    style.centerY === undefined
-      ? `${style.offsetY}px`
-      : `calc(.5ex - ${style.centerY}em + ${style.offsetY}px)`;
-  return `${chipColors(chip)};display:inline-flex;align-items:center;white-space:nowrap;vertical-align:middle;transform:translateY(${shift});padding:${style.paddingY}px ${style.paddingX}px;border-width:${style.borderWidth}px;border-style:solid;border-color:var(--chip-edge,var(--chip-light-edge));border-radius:${style.radius}px;color:var(--chip-ink,var(--chip-light-ink));background-color:var(--chip-fill,var(--chip-light-fill));text-indent:0;text-shadow:none;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact`;
+// MIDDLE: the middle of Pretendard's Hangul above the baseline (em), as in the PDF.
+const SIZE = 12;
+const MIDDLE = 0.355;
+
+/** Placed in whole pixels like the text, or chip and text round apart line by line. */
+export function chipRenderer(format: WebFormat | undefined, ink?: FontInk) {
+  const ascent = Math.round((ink?.ascent ?? 0.95) * SIZE),
+    descent = Math.round((ink?.descent ?? 0.25) * SIZE);
+  // From the label's baseline up to the middle of the box.
+  const lift = (ascent - descent) / 2;
+  const px = (n: number) => `${+n.toFixed(3)}px`;
+  return (label: string, escape: (s: string) => string) => {
+    const box = `${chipColors(chipOf(format, label)!)};display:inline-block;vertical-align:round(${MIDDLE}em - ${px(lift)}, 1px);line-height:0;padding:3px 8px;border-radius:6px;color:var(--chip-ink,var(--chip-light-ink));background-color:var(--chip-fill,var(--chip-light-fill));white-space:nowrap;text-indent:0;text-shadow:none;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact`;
+    const shift = ink ? SIZE * ink.inkShift(label) : 0,
+      rise = ink ? SIZE * ink.inkMiddle(label) - lift : SIZE * 0.35 - lift;
+    const text = `display:inline-block;font:500 ${SIZE}px/${ascent + descent}px "Qollab Chip","Pretendard",sans-serif;letter-spacing:0;transform:translate(${px(shift)},${px(rise)})`;
+    return `<span data-document-chip="${escape(label)}" style="${escape(box)}"><span style="${escape(text)}">${escape(label)}</span></span>`;
+  };
 }
 
-/** The chip label: a fixed 12px face, nudged inside the box by the chip's text offsets. */
-export function chipLabelStyle(
-  chip: WebFormat["chips"][string],
-  style: WebFormat["chipStyle"],
-) {
-  return `display:inline-block;font:${style.fontWeight} 12px/${style.lineHeight} "Qollab Chip","Pretendard",sans-serif;letter-spacing:0;transform:translate(${chip.textOffsetX}px,${chip.textOffsetY}px)`;
+/** The PDF's chips: every bracketed text that is a chip, with its colours and ink offsets (em). */
+export function pdfChips(source: string, format: WebFormat | undefined, ink: FontInk) {
+  const chips: Record<string, { color: string; background: string; shift: number; rise: number }> = {};
+  for (const [, label] of source.matchAll(/\[([^\]\n]+)\]/g)) {
+    const chip = chipOf(format, label);
+    if (!chip || chips[label]) continue;
+    chips[label] = {
+      color: chip.color,
+      background: chip.background,
+      shift: ink.inkShift(label),
+      rise: ink.inkMiddle(label) - ink.capHeight / 2,
+    };
+  }
+  return chips;
 }
 
-const darkPalette =
-  "--chip-ink:var(--chip-dark-ink);--chip-fill:var(--chip-dark-fill);--chip-edge:var(--chip-dark-edge)";
+const darkPalette = "--chip-ink:var(--chip-dark-ink);--chip-fill:var(--chip-dark-fill)";
 // A quote whose last paragraph ends with a chip is a panel in that chip's
-// colours: a lighter fill and a softened edge on the left. The selectors
-// outrank the editor's and VitePress's plain blockquote rules.
+// colours. The selectors outrank the editor's and VitePress's plain blockquote rules.
 const quote =
   ".qollab-document blockquote[data-chip-quote],.vp-doc blockquote[data-chip-quote]";
-const quoteCss = `${quote}{margin:1em 0;padding:.75em 1em;border:0;border-left:3px solid color-mix(in srgb,var(--chip-edge,var(--chip-light-edge)) 55%,transparent);border-radius:4px;background-color:color-mix(in srgb,var(--chip-fill,var(--chip-light-fill)) 55%,transparent);color:inherit;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+const quoteCss = `${quote}{margin:1em 0;padding:.75em 1em;border:0;border-left:3px solid color-mix(in srgb,var(--chip-ink,var(--chip-light-ink)) 55%,transparent);border-radius:4px;background-color:color-mix(in srgb,var(--chip-fill,var(--chip-light-fill)) 55%,transparent);color:inherit;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .qollab-document blockquote[data-chip-quote]>*,.vp-doc blockquote[data-chip-quote]>*{color:inherit;font-size:inherit}
 .qollab-document blockquote[data-chip-quote]>:first-child,.vp-doc blockquote[data-chip-quote]>:first-child{margin-top:0}
 .qollab-document blockquote[data-chip-quote]>:last-child,.vp-doc blockquote[data-chip-quote]>:last-child{margin-bottom:0}
@@ -49,17 +64,8 @@ const themed = (scope: string) =>
 export const chipThemeCss = `${quoteCss}
 ${themed(":root.dark ")},${themed(':root[data-theme="dark"] ')}{${darkPalette}}
 @media(prefers-color-scheme:dark){${themed(':root:not([data-theme="light"]) .qollab-document ')}{${darkPalette}}}
-@media print{${themed("")}{--chip-ink:var(--chip-light-ink)!important;--chip-fill:var(--chip-light-fill)!important;--chip-edge:var(--chip-light-edge)!important}}`;
+@media print{${themed("")}{--chip-ink:var(--chip-light-ink)!important;--chip-fill:var(--chip-light-fill)!important}}`;
 
-const chipFonts = [
-  [500, "Pretendard-Medium.ttf"],
-  [700, "Pretendard-Bold.ttf"],
-] as const;
-export const chipFontFiles = chipFonts.map(([, file]) => file);
-export const chipFontCss = (base: string) =>
-  chipFonts
-    .map(
-      ([weight, file]) =>
-        `@font-face{font-family:"Qollab Chip";src:url("${base}${file}") format("truetype");font-style:normal;font-weight:${weight};font-display:block}`,
-    )
-    .join("");
+// font-display: block, as a fallback face would sit off-centre.
+export const chipFontCss = (url: string) =>
+  `@font-face{font-family:"Qollab Chip";src:url("${url}") format("woff2");font-style:normal;font-weight:500;font-display:block}`;

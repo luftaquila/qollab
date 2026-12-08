@@ -10,6 +10,10 @@ import { followWeb } from "./web-sync";
 import type { SyncAnchor } from "./editor-sync";
 import { preference } from "./theme";
 import "katex/dist/katex.min.css";
+import {
+  readFontInk,
+  type FontInk,
+} from "../../../packages/codec/src/font-ink";
 const props = defineProps<{
   project: string;
   owner?: boolean;
@@ -39,12 +43,19 @@ watch(
   },
 );
 defineExpose({ follow });
+// The site centres chips by this face's outlines; until it loads, by its metrics.
+const chipInk = ref<FontInk>();
+fetch("/pdf-assets/Pretendard-Medium.ttf")
+  .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+  .then((b) => (chipInk.value = readFontInk(new Uint8Array(b))))
+  .catch(() => {});
 const rendered = computed(() =>
   renderDocument(props.source, {
     project: props.project,
     path: props.path,
     numbering: props.numbering,
     webFormat: props.webFormat,
+    chipInk: chipInk.value,
   }),
 );
 const site = ref<{ published: boolean; url: string }>();

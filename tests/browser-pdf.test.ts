@@ -46,6 +46,32 @@ describe("PDF source preservation", () => {
       template,
     );
   });
+  it("puts the year after the title and gives the template the chips' colours and ink", () => {
+    const files = {
+      "main.md": bytes("---\ntitle: 규정\nyear: 2027\n---\n\n[EF] text\n"),
+      "_qollab-web.yml": bytes(
+        'version: 1\nchips: {EF: {color: "#3b82f6", background: "#e7f0fe"}}\n',
+      ),
+    };
+    const ink = {
+      ascent: 0.95,
+      descent: 0.25,
+      capHeight: 0.7,
+      inkShift: () => 0.01,
+      inkMiddle: () => 0.35,
+    };
+    const result = preparePdf(files, "main.md", undefined, ink);
+    expect(result.inputs["metadata.yml"]).toContain("title: 규정 2027");
+    expect(result.inputs["metadata.yml"]).not.toContain("year:");
+    expect(
+      JSON.parse(new TextDecoder().decode(result.assets[".qollab/chips.json"])),
+    ).toEqual({ EF: { color: "#3b82f6", background: "#e7f0fe", shift: 0.01, rise: 0 } });
+    expect(
+      new TextDecoder().decode(
+        preparePdf(files, "main.md").assets[".qollab/chips.json"],
+      ),
+    ).toBe("{}");
+  });
   it("fails explicitly when a requested template is missing", () => {
     expect(() =>
       preparePdf({ "rules/main.qmd": bytes(source) }, "rules/main.qmd"),

@@ -7,6 +7,8 @@ import {
   readWebFormat,
   webFormatSource,
 } from "../packages/codec/src/web-format";
+import { pdfChips } from "../packages/codec/src/document-chips";
+import { defaultNumbering } from "../packages/codec/src/numbering";
 const webFormat = readFileSync("tests/fixtures/web-format.yml", "utf8");
 const options = { project: "test", path: "guide.qmd", webFormat };
 const raw = (s: string) => "```{=typst}\n" + s + "\n```\n";
@@ -14,7 +16,7 @@ const raw = (s: string) => "```{=typst}\n" + s + "\n```\n";
 describe("project-owned web formatting", () => {
   it("renders configured text chips in headings, paragraphs and lists while preserving links, code, source and references", () => {
     const webFormat =
-      'version: 1\nchips:\n  EV: {color: "#1E40AF", background: "#DBEAFE", border: "#93C5FD"}\n  모노코크: {color: "#115E59", background: "#CCFBF1", border: "#5EEAD4"}\n';
+      'version: 1\nchips:\n  EV: {color: "#1E40AF", background: "#DBEAFE"}\n  모노코크: {color: "#115E59", background: "#CCFBF1"}\n';
     const source =
       "# [EV] Heading {#section}\n\n[EV] Body and [모노코크].\n\n- [EV] Item\n\n[EV](https://example.com) `[EV]` \\[EV] [UNKNOWN]\n\n[EV][target]\n\n[target]: https://example.com\n";
     const doc = renderDocument(source, { ...options, webFormat });
@@ -39,7 +41,7 @@ describe("project-owned web formatting", () => {
   });
   it("tints a quote whose last paragraph ends with a chip in that chip's colours", () => {
     const webFormat =
-      'version: 1\nchips:\n  "2028년 도입": {color: "#e11d48", background: "#fdecef", border: "#e11d48", dark: {color: "#fda4af", background: "#3a1f27", border: "#fda4af"}}\n';
+      'version: 1\nchips:\n  "2028년 도입": {color: "#e11d48", background: "#fdecef", dark: {color: "#fda4af", background: "#3a1f27"}}\n';
     const source = [
       "> Single paragraph. [2028년 도입]",
       "> Lead.\n>\n> - item\n>\n> [2028년 도입]",
@@ -59,7 +61,7 @@ describe("project-owned web formatting", () => {
     expect(quotes[0].style.getPropertyValue("--chip-light-fill")).toBe(
       "#fdecef",
     );
-    expect(quotes[0].style.getPropertyValue("--chip-dark-edge")).toBe(
+    expect(quotes[0].style.getPropertyValue("--chip-dark-ink")).toBe(
       "#fda4af",
     );
     expect(dom.querySelectorAll("[data-document-chip]")).toHaveLength(4);
@@ -80,74 +82,107 @@ describe("project-owned web formatting", () => {
       renderDocument(source, { ...options, webFormat: undefined }).html,
     ).not.toContain("data-chip-quote");
   });
-  it("uses project badge dimensions without changing the document or legacy defaults", () => {
-    const definition =
-      'version: 1\nchips:\n  EV: {color: "#3b82f6", background: "#e7f0fe", border: "#3b82f6"}\n';
-    const source = "# [EV] Heading {#section}\n\n[EV] Body.\n";
-    const legacy = renderDocument(source, {
-      ...options,
-      webFormat: definition,
-    });
-    const doc = renderDocument(source, {
-      ...options,
-      webFormat:
-        definition +
-        "chipStyle: {fontWeight: 500, lineHeight: 1.6, paddingX: 8, paddingY: 4, radius: 6, borderWidth: 0}\n",
-    });
-    expect(doc.source).toBe(source);
-    expect(doc.headings).toEqual(legacy.headings);
-    expect(doc.warnings).toEqual([]);
-    const chip = new JSDOM(doc.html).window.document.querySelector<HTMLElement>(
-      "[data-document-chip]",
-    )!;
-    // The label carries the chip's face; the box keeps the text's font.
-    const label = (chip.firstElementChild as HTMLElement).style;
-    expect(label.fontWeight).toBe("500");
-    expect(label.lineHeight).toBe("1.6");
-    expect(label.fontSize).toBe("12px");
-    expect(chip.style.font).toBe("");
-    expect(chip.style.padding).toBe("4px 8px");
-    expect(chip.style.borderRadius).toBe("6px");
-    expect(doc.html).toContain("border-width:0px");
-    const old = new JSDOM(
-      legacy.html,
-    ).window.document.querySelector<HTMLElement>("[data-document-chip]")!;
-    expect((old.firstElementChild as HTMLElement).style.fontWeight).toBe("700");
-    expect(old.style.padding).toBe("1px 5px");
-    expect(old.style.transform).toBe("translateY(-1.5px)");
-    expect(legacy.html).toContain("border-width:1px");
-  });
-  it("centres a chip on a fraction of the surrounding text size, in body text and headings alike", () => {
+  it("makes every other bracket a chip in the default colours, but not links, images or code", () => {
     const webFormat =
-      'version: 1\nchips:\n  EV: {color: "#3b82f6", background: "#e7f0fe", border: "#3b82f6"}\nchipStyle: {centerY: 0.367, offsetY: 0}\n';
-    const doc = renderDocument("# [EV] Heading {#section}\n\n[EV] Body.\n", {
-      ...options,
-      webFormat,
-    });
-    const chips = new JSDOM(doc.html).window.document.querySelectorAll(
-      "[data-document-chip]",
+      'version: 1\nchips:\n  EF: {color: "#3b82f6", background: "#e7f0fe"}\ndefaultChip: {color: "#e11d48", background: "#fdecef"}\n';
+    const source =
+      "[EF] and [2028년 도입] and [any label].\n\n[link](https://example.com) ![image](a.png) `[code]` \\[escaped]\n";
+    const dom = new JSDOM(renderDocument(source, { ...options, webFormat }).html)
+      .window.document;
+    const chips = [...dom.querySelectorAll<HTMLElement>("[data-document-chip]")];
+    expect(chips.map((c) => c.textContent)).toEqual([
+      "EF",
+      "2028년 도입",
+      "any label",
+    ]);
+    expect(chips.map((c) => c.style.getPropertyValue("--chip-light-ink"))).toEqual(
+      ["#3b82f6", "#e11d48", "#e11d48"],
     );
-    expect(chips).toHaveLength(2);
-    // `middle` puts the box's middle half an x-height up; the shift moves it
-    // to 0.367em. Both lengths are the text's, as the box keeps its font.
-    for (const chip of chips)
+    expect(dom.body.textContent).toContain("[escaped]");
+  });
+  it("centres a chip's label by its ink, with the box on whole pixels like the text", () => {
+    const webFormat =
+      'version: 1\nchips:\n  EF: {color: "#3b82f6", background: "#e7f0fe"}\n  모노코크: {color: "#0d9488", background: "#e3f6f4"}\n';
+    // Ink offsets in em, as a font's outlines give them.
+    const chipInk = {
+      ascent: 0.95,
+      descent: 0.25,
+      capHeight: 0.7,
+      inkShift: (label: string) => (label === "EF" ? -0.0122 : 0.001),
+      inkMiddle: (label: string) => (label === "EF" ? 0.35 : 0.37),
+    };
+    const dom = new JSDOM(
+      renderDocument("# [EF] Heading {#section}\n\n[모노코크] Body.\n", {
+        ...options,
+        webFormat,
+        chipInk,
+      }).html,
+    ).window.document;
+    const [heading, body] = [
+      ...dom.querySelectorAll<HTMLElement>("[data-document-chip]"),
+    ];
+    // ascent 11px, descent 3px: the box's middle is 4px above the label's baseline.
+    for (const chip of [heading, body]) {
       expect(chip.getAttribute("style")).toContain(
-        "vertical-align:middle;transform:translateY(calc(.5ex - 0.367em + 0px))",
+        "vertical-align:round(0.355em - 4px, 1px);line-height:0;padding:3px 8px;border-radius:6px",
       );
-    expect(readWebFormat("version: 1\nchipStyle: {centerY: 1.5}").format).toBe(
-      undefined,
+      expect((chip.firstElementChild as HTMLElement).style.font).toBe(
+        '500 12px / 14px "Qollab Chip", "Pretendard", sans-serif',
+      );
+    }
+    expect((heading.firstElementChild as HTMLElement).style.transform).toBe(
+      "translate(-0.146px,0.2px)",
     );
+    expect((body.firstElementChild as HTMLElement).style.transform).toBe(
+      "translate(0.012px,0.44px)",
+    );
+  });
+  it("gives the PDF each chip's colours and ink offsets", () => {
+    const format = readWebFormat(
+      'version: 1\nchips:\n  EF: {color: "#3b82f6", background: "#e7f0fe"}\n',
+    ).format;
+    const ink = {
+      ascent: 0.95,
+      descent: 0.25,
+      capHeight: 0.7,
+      inkShift: () => 0.01,
+      inkMiddle: () => 0.36,
+    };
+    expect(pdfChips("[EF] [EF] [other] [link](x)", format, ink)).toEqual({
+      EF: { color: "#3b82f6", background: "#e7f0fe", shift: 0.01, rise: 0.36 - 0.35 },
+    });
   });
   it.each([
-    'version: 1\nchips: {EV: {color: "red;display:none", background: "#ffffff", border: "#ffffff"}}',
-    'version: 1\nchips: {"<script>": {color: "#ffffff", background: "#ffffff", border: "#ffffff"}}',
-    'version: 1\nchipStyle: {paddingX: "8px;display:none"}',
-    "version: 1\nchipStyle: {paddingY: -1}",
-    "version: 1\nchipStyle: {fontWeight: 600}",
-    'version: 1\nchips: {EV: {color: "#ffffff", background: "#000000", border: "#ffffff", dark: {color: "red;display:none", background: "#000000", border: "#ffffff"}}}',
-  ])("rejects unsafe chip definitions", (source) => {
+    'version: 1\nchips: {EV: {color: "red;display:none", background: "#ffffff"}}',
+    'version: 1\nchips: {EV: {color: "#ffffff", background: "#ffffff", border: "#ffffff"}}',
+    'version: 1\nchips: {"a]b": {color: "#ffffff", background: "#ffffff"}}',
+    'version: 1\ndefaultChip: {color: "#ffffff"}',
+    "version: 1\nchipStyle: {paddingY: 1}",
+    'version: 1\nchips: {EV: {color: "#ffffff", background: "#000000", dark: {color: "red;display:none", background: "#000000"}}}',
+    'version: 1\nslugs: {부록: "app endix"}',
+    "version: 1\naddresses: pages",
+  ])("rejects unsafe or unknown chip and address definitions", (source) => {
     expect(readWebFormat(source).format).toBeUndefined();
     expect(readWebFormat(source).warning).toBeTruthy();
+  });
+  it("addresses numbered headings by their numbers and follows them in references", () => {
+    const numbering = {
+      ...defaultNumbering(),
+      headings: { ...defaultNumbering().headings, enabled: true },
+    };
+    const source =
+      "# Intro {#sec-intro}\n\n## Detail {#sec-detail}\n\nSee \\ref{sec-detail} and [there](#sec-intro).\n";
+    const doc = renderDocument(source, {
+      ...options,
+      numbering,
+      numberId: (n) => "n-" + n.replace(/\W+/g, "-"),
+    });
+    const ids = doc.headings.map((h) => h.id);
+    expect(ids.every((id) => id.startsWith("n-"))).toBe(true);
+    const dom = new JSDOM(doc.html).window.document;
+    expect([...dom.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(
+      ["#" + ids[1], "#" + ids[0]],
+    );
   });
   it("renders nested wrappers and literal formatting as searchable HTML without changing source", () => {
     const source =

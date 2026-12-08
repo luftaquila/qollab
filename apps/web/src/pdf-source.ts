@@ -8,6 +8,9 @@ import qmd from "../../../containers/typst/qmd.lua?raw";
 import highlight from "../../../containers/typst/arrow-light.theme?raw";
 import documentFormat from "../../../containers/typst/document-format.typ?raw";
 import { numberDocument } from "../../../packages/codec/src/document-numbering";
+import { pdfChips } from "../../../packages/codec/src/document-chips";
+import type { FontInk } from "../../../packages/codec/src/font-ink";
+import { readWebFormat } from "../../../packages/codec/src/web-format";
 import {
   defaultNumbering,
   numberingSchema,
@@ -34,6 +37,7 @@ export function preparePdf(
   files: PdfFiles,
   target: string,
   numbering?: Numbering,
+  chipInk?: FontInk,
 ) {
   const source = decode(files[target]);
   if (!files[target]) throw new Error("NOT_FOUND");
@@ -103,6 +107,9 @@ export function preparePdf(
   if (metadata.author) metadata.author = [metadata.author].flat().map(String);
   if (typeof metadata.bibliography === "string")
     metadata.bibliography = [metadata.bibliography];
+  if (settings.title != null && settings.year != null)
+    metadata.title = `${settings.title} ${settings.year}`;
+  delete metadata.year;
   delete metadata["template-partials"];
   delete metadata["header-includes"];
   delete metadata.format;
@@ -127,6 +134,17 @@ export function preparePdf(
     ".qollab/document-format.typ": new TextEncoder().encode(documentFormat),
     ".qollab/document-numbering.json": new TextEncoder().encode(
       JSON.stringify(documentNumbering),
+    ),
+    ".qollab/chips.json": new TextEncoder().encode(
+      JSON.stringify(
+        chipInk
+          ? pdfChips(
+              source,
+              readWebFormat(decode(files["_qollab-web.yml"]) || undefined).format,
+              chipInk,
+            )
+          : {},
+      ),
     ),
   };
   inputs["template.typ"] = template.replace(
